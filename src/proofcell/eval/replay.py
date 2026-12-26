@@ -422,7 +422,9 @@ def summarise(data: list[dict], s: Settings) -> dict:
         for a in ARMS:
             c, m_yes, m_no = col[a], mask & yes, mask & no
             sec = [r["seconds"] for r, m in zip(graded[a], mask, strict=True) if m and r["seconds"] is not None]
-            sup = [r["supported"] for r, m in zip(graded[a], mask, strict=True) if m and r["asserted"] and r["supported"] is not None]
+            # The math arm runs without the language check, so it has no value here
+            sup = [r["supported"] for r, m in zip(graded[a], mask, strict=True)
+                   if a != "math" and m and r["asserted"] and r["supported"] is not None]
             released = c["asserted"][mask].sum()
             out[a] = {"hallucination_rate": float(c["hallucinated"][mask].mean()),
                       "wrong_among_answers": float(c["hallucinated"][mask].sum() / released) if released else None,
@@ -466,10 +468,10 @@ def _fmt(v, pct: bool = True) -> str:
 def _table(block: dict) -> str:
     cols = [("hallucination_rate", True), ("wrong_among_answers", True), ("numerical_exact_match", True), ("abstention_accuracy", True),
             ("abstained_on_answerable", True), ("net_benefit", True), ("supported_claims", True), ("median_seconds", False)]
-    lines = ["| Arm | Hallucination rate | Wrong among answers | Numerical exact match | Abstention accuracy | Abstained though answerable | "
-             "Net benefit | Supported claims (automatic) | Median time |", "|---|---|---|---|---|---|---|---|---|"]
+    lines = ["| Arm | Answers | Hallucination rate | Wrong among answers | Numerical exact match | Abstention accuracy | Abstained though answerable | "
+             "Net benefit | Supported claims (automatic) | Median time |", "|---|---|---|---|---|---|---|---|---|---|"]
     for a, label in ARMS.items():
-        lines.append(f"| {label} | " + " | ".join(_fmt(block[a][k], p) for k, p in cols) + " |")
+        lines.append(f"| {label} | {block[a]['answers']} | " + " | ".join(_fmt(block[a][k], p) for k, p in cols) + " |")
     return "\n".join(lines)
 
 
@@ -477,7 +479,7 @@ def _compare(block: dict) -> str:
     lines = ["| Metric | Difference | 95% CI | McNemar p | Changed pairs |", "|---|---|---|---|---|"]
     for k, v in block.items():
         lines.append(f"| {k.replace('_', ' ')} | {v['difference']:+.1%} | [{v['ci95'][0]:+.1%}, {v['ci95'][1]:+.1%}] | "
-                     f"{v['mcnemar_p']:.4f} | {v['changed_pairs']} |")
+                     f"{v['mcnemar_p']:.4f} | {v['changed_pairs']} |".replace(" 0.0000 ", " < 0.0001 "))
     return "\n".join(lines)
 
 
@@ -554,7 +556,7 @@ Diagnosed causes of replays: {causes}. Effect of verification on single answers:
 - Grading is numeric and automatic: an answer is correct if it contains the gold figure at the coarser written precision. Signs
   and scale words are ignored, and restating the working next to a figure is not penalised.
 - "Supported claims" uses the system's own checks, so it favours the proposed arm by construction. It is a diagnostic, not
-  evidence for H3. It stands in for RAGAS faithfulness, which needs a strong judge model and therefore an API key.
+  evidence for H3. The math arm runs without the language check and has no value. The metric stands in for RAGAS faithfulness, which needs a strong judge model and therefore an API key.
 - Ran on `{r['platform']['machine']}` with {r['platform']['cpu_count']} CPU threads. Times are comparable between the arms, not with other reports.
 - Small local model, one question per report: absolute numbers would be higher with a hosted model.
 """

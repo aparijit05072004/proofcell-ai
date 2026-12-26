@@ -13,7 +13,7 @@ All 16 phases of the blueprint are built. This page says where each deliverable 
 | 6 Retrieval | Structure-aware chunks, BGE + BM25 + RRF + reranker, Qdrant, EXP-2 | [report](../reports/phase6_retrieval_report.md) |
 | 7 Language models | Router over Gemini, Groq and Ollama, Decimal sandbox, versioned prompts | `src/proofcell/llm` |
 | 8 Agents | LangGraph workflow, read-only MCP server | `src/proofcell/agents` |
-| 9 RAG Replay | Claim verification, calibrated confidence, diagnosis, bounded retries, abstention | `src/proofcell/agents/rag_replay.py`, EXP-4 |
+| 9 RAG Replay | Claim verification, calibrated confidence, diagnosis, bounded retries, abstention | `src/proofcell/agents/rag_replay.py`, [report](../reports/phase9_rag_replay_report.md) |
 | 10 API | FastAPI, SQLite with migrations, roles, append-only log | `src/proofcell/api`, `migrations/` |
 | 11 Dashboard | Six workspaces, evidence viewer, report export | `src/proofcell/ui` |
 | 12 Evaluation | Four experiments with significance tests | [experiments.md](experiments.md) |
@@ -38,5 +38,7 @@ All 16 phases of the blueprint are built. This page says where each deliverable 
 ## Open
 
 - Publish the demo and put its URL into the README (needs an account, see [deployment.md](deployment.md)).
+- Make RAG Replay answer more often without answering wrongly: calibrate on construction questions, and check that a cited figure comes
+  from the row and year that the question names. Both need a fresh test set, because EXP-4 has now been used.
 - Evaluate a hosted model in EXP-4. The code path exists, only a key is missing.
 - Test on real, anonymised invoices. This is the only way to learn the field accuracy.

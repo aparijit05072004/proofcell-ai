@@ -36,9 +36,18 @@ intervals resample whole vendors. The suite is still synthetic, so the scores sa
 **Which of your hypotheses failed?**
 H1. The denoiser clearly improves the reading of figures compared with thresholding, but not the character error rate, which was the
 pre-registered metric. The report says so, and the feature is off by default.
+H3 failed too, and it is the more instructive one. RAG Replay cut wrong answers from 34.8% to 1.4%, but it also refused 96% of the
+answerable questions. By the rule written first it would have passed. I had added a net-benefit condition before seeing any test result,
+because a calibration run showed that a system that never answers would win.
+
+**Then what is RAG Replay good for?**
+It is a safe gate, not a better answerer. The figure check stops invented numbers, but the 7B model mostly errs by taking a real number
+from the wrong row or year, and the confidence cannot see that (AUROC 0.60). So the drafts go to the reviewer, marked as withheld. The
+part that earned its place is structured output with the `Decimal` sandbox: 8.6 points fewer hallucinations, no fewer correct answers.
 
 **What would you do next?**
-Test on real, anonymised invoices, and repeat EXP-4 with a stronger model. The verification layer does not depend on the model.
+Test on real, anonymised invoices. Then calibrate on construction questions instead of financial reports, add a check that a cited figure
+comes from the right row and year, and repeat EXP-4 with a stronger model.
 
 ## Resume bullets (every number is in this repository)
 
@@ -48,5 +57,6 @@ Test on real, anonymised invoices, and repeat EXP-4 with a stronger model. The v
   27.5 dB and numeric OCR recall from 91.0% to 97.6% on synthetic scans.
 - Combined deterministic rules with XGBoost and SHAP, which raised F1 from 0.76 to 0.96 on held-out vendors (95% CI of the gain
   +0.10 to +0.32) in a synthetic suite.
-- Designed RAG Replay, a bounded LangGraph loop that verifies claims, diagnoses the cause of a failure and abstains without proof.
+- Built and tested RAG Replay, a bounded LangGraph loop that verifies claims and abstains without proof. A pre-registered test on 210
+  questions showed that structured output with exact calculation cuts hallucinations by 8.6 points, while the full loop is safe but refuses too much.
 - Shipped it with FastAPI, Streamlit, Docker and GitHub Actions, including a prompt-injection suite and retrieval regression checks.

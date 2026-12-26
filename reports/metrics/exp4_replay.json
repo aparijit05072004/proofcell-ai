@@ -1,0 +1,220 @@
+{
+  "questions": 210,
+  "answerable": 135,
+  "unanswerable": 75,
+  "writer": [
+    "ollama:qwen2.5:7b"
+  ],
+  "overall": {
+    "single": {
+      "hallucination_rate": 0.3476190476190476,
+      "wrong_among_answers": 0.5214285714285715,
+      "numerical_exact_match": 0.4962962962962963,
+      "abstention_accuracy": 0.8133333333333334,
+      "abstained_on_answerable": 0.06666666666666665,
+      "supported_claims": 0.17142857142857143,
+      "net_benefit": -0.3761904761904762,
+      "median_seconds": 43.58157023100006,
+      "answers": 140
+    },
+    "math": {
+      "hallucination_rate": 0.2619047619047619,
+      "wrong_among_answers": 0.4263565891472868,
+      "numerical_exact_match": 0.5481481481481482,
+      "abstention_accuracy": 0.8533333333333333,
+      "abstained_on_answerable": 0.12592592592592589,
+      "supported_claims": null,
+      "net_benefit": -0.17142857142857143,
+      "median_seconds": 56.11140336350013,
+      "answers": 129
+    },
+    "replay": {
+      "hallucination_rate": 0.014285714285714285,
+      "wrong_among_answers": 0.6,
+      "numerical_exact_match": 0.014814814814814815,
+      "abstention_accuracy": 1.0,
+      "abstained_on_answerable": 0.962962962962963,
+      "supported_claims": 1.0,
+      "net_benefit": -0.01904761904761905,
+      "median_seconds": 101.22773536950012,
+      "answers": 5
+    }
+  },
+  "tatdqa": {
+    "single": {
+      "hallucination_rate": 0.40555555555555556,
+      "wrong_among_answers": 0.584,
+      "numerical_exact_match": 0.43333333333333335,
+      "abstention_accuracy": 0.7666666666666666,
+      "abstained_on_answerable": 0.07499999999999996,
+      "supported_claims": 0.088,
+      "net_benefit": -0.5222222222222223,
+      "median_seconds": 44.47746491549998,
+      "answers": 125
+    },
+    "math": {
+      "hallucination_rate": 0.3,
+      "wrong_among_answers": 0.4576271186440678,
+      "numerical_exact_match": 0.5333333333333333,
+      "abstention_accuracy": 0.8166666666666667,
+      "abstained_on_answerable": 0.10833333333333328,
+      "supported_claims": null,
+      "net_benefit": -0.24444444444444444,
+      "median_seconds": 58.481517964999966,
+      "answers": 118
+    },
+    "replay": {
+      "hallucination_rate": 0.016666666666666666,
+      "wrong_among_answers": 0.6,
+      "numerical_exact_match": 0.016666666666666666,
+      "abstention_accuracy": 1.0,
+      "abstained_on_answerable": 0.9583333333333334,
+      "supported_claims": 1.0,
+      "net_benefit": -0.022222222222222223,
+      "median_seconds": 109.98489128149983,
+      "answers": 5
+    }
+  },
+  "synthetic": {
+    "single": {
+      "hallucination_rate": 0.0,
+      "wrong_among_answers": 0.0,
+      "numerical_exact_match": 1.0,
+      "abstention_accuracy": 1.0,
+      "abstained_on_answerable": 0.0,
+      "supported_claims": 0.8666666666666667,
+      "net_benefit": 0.5,
+      "median_seconds": 34.8509680169999,
+      "answers": 15
+    },
+    "math": {
+      "hallucination_rate": 0.03333333333333333,
+      "wrong_among_answers": 0.09090909090909091,
+      "numerical_exact_match": 0.6666666666666666,
+      "abstention_accuracy": 1.0,
+      "abstained_on_answerable": 0.2666666666666667,
+      "supported_claims": null,
+      "net_benefit": 0.26666666666666666,
+      "median_seconds": 44.669736956499946,
+      "answers": 11
+    },
+    "replay": {
+      "hallucination_rate": 0.0,
+      "wrong_among_answers": null,
+      "numerical_exact_match": 0.0,
+      "abstention_accuracy": 1.0,
+      "abstained_on_answerable": 1.0,
+      "supported_claims": null,
+      "net_benefit": 0.0,
+      "median_seconds": 67.97615729499987,
+      "answers": 0
+    }
+  },
+  "replay_vs_single": {
+    "hallucination_rate": {
+      "difference": -0.3333333333333333,
+      "ci95": [
+        -0.4,
+        -0.2619047619047619
+      ],
+      "mcnemar_p": 2.939204326972422e-19,
+      "changed_pairs": 74
+    },
+    "abstention_accuracy": {
+      "difference": 0.18666666666666668,
+      "ci95": [
+        0.09333333333333334,
+        0.28
+      ],
+      "mcnemar_p": 0.0001220703125,
+      "changed_pairs": 14
+    },
+    "numerical_exact_match": {
+      "difference": -0.48148148148148145,
+      "ci95": [
+        -0.5631481481481482,
+        -0.3925925925925926
+      ],
+      "mcnemar_p": 9.215718466126788e-19,
+      "changed_pairs": 67
+    }
+  },
+  "replay_vs_math": {
+    "hallucination_rate": {
+      "difference": -0.24761904761904763,
+      "ci95": [
+        -0.30952380952380953,
+        -0.18571428571428572
+      ],
+      "mcnemar_p": 2.2598589666245064e-13,
+      "changed_pairs": 58
+    },
+    "abstention_accuracy": {
+      "difference": 0.14666666666666667,
+      "ci95": [
+        0.06666666666666667,
+        0.22666666666666666
+      ],
+      "mcnemar_p": 0.0009765625,
+      "changed_pairs": 11
+    },
+    "numerical_exact_match": {
+      "difference": -0.5333333333333333,
+      "ci95": [
+        -0.6148148148148148,
+        -0.45185185185185184
+      ],
+      "mcnemar_p": 4.235164736271502e-22,
+      "changed_pairs": 72
+    }
+  },
+  "math_vs_single": {
+    "hallucination_rate": {
+      "difference": -0.08571428571428572,
+      "ci95": [
+        -0.15714285714285714,
+        -0.023809523809523808
+      ],
+      "mcnemar_p": 0.01983432672806828,
+      "changed_pairs": 54
+    },
+    "abstention_accuracy": {
+      "difference": 0.04,
+      "ci95": [
+        -0.013333333333333334,
+        0.10666666666666667
+      ],
+      "mcnemar_p": 0.375,
+      "changed_pairs": 5
+    },
+    "numerical_exact_match": {
+      "difference": 0.05185185185185185,
+      "ci95": [
+        -0.044444444444444446,
+        0.15555555555555556
+      ],
+      "mcnemar_p": 0.4010619910279374,
+      "changed_pairs": 51
+    }
+  },
+  "replay_causes": {
+    "MISSING_EVIDENCE": 155,
+    "ARITHMETIC_ERROR": 25,
+    "UNSUPPORTED_CLAIM": 220,
+    "OUTDATED_VERSION": 10,
+    "WRONG_OPERATION": 6,
+    "NEEDLESS_CALCULATION": 2,
+    "POOR_CHUNKING": 2
+  },
+  "effect_of_verification": {
+    "withdrawn, was wrong": 55,
+    "withdrawn, was correct": 69,
+    "broken": 3
+  },
+  "h3_supported": false,
+  "platform": {
+    "cpu_count": 4,
+    "machine": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43"
+  },
+  "workflow_run": 52001777696
+}

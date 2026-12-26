@@ -15,7 +15,7 @@ from pathlib import Path
 from proofcell.core.config import get_settings
 
 SOURCES = {"exp1": "exp1_ocr", "ssl": "ssl_dae_training", "ingest": "ingestion", "exp2": "exp2_retrieval", "exp3": "anomaly",
-           "cal": "replay_calibration", "exp4": "exp4_replay"}
+           "cal": "replay_calibration", "writers": "replay_writers", "exp4": "exp4_replay"}
 USED = re.compile(r"\\(pct|dec|raw|ci|pci)\{([^}#]+)\}")
 
 

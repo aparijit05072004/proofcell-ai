@@ -7,7 +7,7 @@ on:
     inputs:
       model:
         description: Local writer (Ollama name)
-        default: qwen2.5:3b
+        default: qwen2.5:7b
       stage:
         description: "calibrate = dev questions only, all = also the test questions"
         type: choice

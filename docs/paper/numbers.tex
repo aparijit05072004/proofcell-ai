@@ -8,6 +8,7 @@
 \expandafter\def\csname v:ci:exp2.corpus.proposed_minus_baseline.recall@5.ci95\endcsname{[+0.000, +0.079]}
 \expandafter\def\csname v:ci:exp2.corpus.rerank_minus_rrf.recall@5.ci95\endcsname{[-0.040, +0.006]}
 \expandafter\def\csname v:ci:exp3.significance.f1_gain_hybrid_minus_rules.ci95\endcsname{[+0.098, +0.317]}
+\expandafter\def\csname v:dec:cal.cv_auroc\endcsname{0.601}
 \expandafter\def\csname v:dec:exp1.comparisons.ssl_dae_vs_threshold.synthetic_cer.ci_high\endcsname{0.006}
 \expandafter\def\csname v:dec:exp1.comparisons.ssl_dae_vs_threshold.synthetic_cer.ci_low\endcsname{-0.027}
 \expandafter\def\csname v:dec:exp1.comparisons.ssl_dae_vs_threshold.synthetic_cer.delta\endcsname{-0.010}
@@ -62,6 +63,12 @@
 \expandafter\def\csname v:dec:ssl.best_val.psnr_input\endcsname{21.327}
 \expandafter\def\csname v:dec:ssl.best_val.ssim\endcsname{0.925}
 \expandafter\def\csname v:dec:ssl.best_val.ssim_input\endcsname{0.732}
+\expandafter\def\csname v:dec:writers.qwen_1_5b.highest_confidence\endcsname{0.484}
+\expandafter\def\csname v:dec:writers.qwen_3b.highest_confidence\endcsname{0.538}
+\expandafter\def\csname v:dec:writers.qwen_7b.highest_confidence\endcsname{0.674}
+\expandafter\def\csname v:pci:exp4.math_vs_single.hallucination_rate.ci95\endcsname{[-15.7, -2.4]}
+\expandafter\def\csname v:pci:exp4.replay_vs_single.abstention_accuracy.ci95\endcsname{[+9.3, +28.0]}
+\expandafter\def\csname v:pci:exp4.replay_vs_single.hallucination_rate.ci95\endcsname{[-40.0, -26.2]}
 \expandafter\def\csname v:pct:exp1.comparisons.ssl_dae_vs_none.synthetic_numeric_recall.delta\endcsname{6.7}
 \expandafter\def\csname v:pct:exp1.comparisons.ssl_dae_vs_threshold.synthetic_numeric_recall.ci_high\endcsname{16.9}
 \expandafter\def\csname v:pct:exp1.comparisons.ssl_dae_vs_threshold.synthetic_numeric_recall.ci_low\endcsname{10.0}
@@ -75,6 +82,27 @@
 \expandafter\def\csname v:pct:exp1.synthetic_test.threshold.decision_agreement\endcsname{35.3}
 \expandafter\def\csname v:pct:exp1.synthetic_test.threshold.field_accuracy\endcsname{81.2}
 \expandafter\def\csname v:pct:exp1.synthetic_test.threshold.numeric_recall\endcsname{84.4}
+\expandafter\def\csname v:pct:exp4.math_vs_single.hallucination_rate.difference\endcsname{-8.6}
+\expandafter\def\csname v:pct:exp4.overall.math.abstained_on_answerable\endcsname{12.6}
+\expandafter\def\csname v:pct:exp4.overall.math.abstention_accuracy\endcsname{85.3}
+\expandafter\def\csname v:pct:exp4.overall.math.hallucination_rate\endcsname{26.2}
+\expandafter\def\csname v:pct:exp4.overall.math.net_benefit\endcsname{-17.1}
+\expandafter\def\csname v:pct:exp4.overall.math.numerical_exact_match\endcsname{54.8}
+\expandafter\def\csname v:pct:exp4.overall.math.wrong_among_answers\endcsname{42.6}
+\expandafter\def\csname v:pct:exp4.overall.replay.abstained_on_answerable\endcsname{96.3}
+\expandafter\def\csname v:pct:exp4.overall.replay.abstention_accuracy\endcsname{100.0}
+\expandafter\def\csname v:pct:exp4.overall.replay.hallucination_rate\endcsname{1.4}
+\expandafter\def\csname v:pct:exp4.overall.replay.net_benefit\endcsname{-1.9}
+\expandafter\def\csname v:pct:exp4.overall.replay.numerical_exact_match\endcsname{1.5}
+\expandafter\def\csname v:pct:exp4.overall.replay.wrong_among_answers\endcsname{60.0}
+\expandafter\def\csname v:pct:exp4.overall.single.abstained_on_answerable\endcsname{6.7}
+\expandafter\def\csname v:pct:exp4.overall.single.abstention_accuracy\endcsname{81.3}
+\expandafter\def\csname v:pct:exp4.overall.single.hallucination_rate\endcsname{34.8}
+\expandafter\def\csname v:pct:exp4.overall.single.net_benefit\endcsname{-37.6}
+\expandafter\def\csname v:pct:exp4.overall.single.numerical_exact_match\endcsname{49.6}
+\expandafter\def\csname v:pct:exp4.overall.single.wrong_among_answers\endcsname{52.1}
+\expandafter\def\csname v:pct:exp4.replay_vs_single.abstention_accuracy.difference\endcsname{18.7}
+\expandafter\def\csname v:pct:exp4.replay_vs_single.hallucination_rate.difference\endcsname{-33.3}
 \expandafter\def\csname v:pct:ingest.decisions.agree\endcsname{89.0}
 \expandafter\def\csname v:pct:ingest.scan_field_accuracy_overall\endcsname{99.0}
 \expandafter\def\csname v:raw:exp1.funsd_test.none.pages\endcsname{50}
@@ -86,6 +114,8 @@
 \expandafter\def\csname v:raw:exp2.corpus.summary.structure_rrf_rerank.median_ms\endcsname{1225.5}
 \expandafter\def\csname v:raw:exp2.questions\endcsname{1,640}
 \expandafter\def\csname v:raw:exp3.splits.test.n\endcsname{75}
+\expandafter\def\csname v:raw:exp4.questions\endcsname{210}
+\expandafter\def\csname v:raw:exp4.unanswerable\endcsname{75}
 \expandafter\def\csname v:raw:ingest.decisions.cases\endcsname{200}
 \expandafter\def\csname v:raw:ingest.decisions.n_false_alarm\endcsname{0}
 \expandafter\def\csname v:raw:ingest.decisions.n_missed_discrepancy\endcsname{0}
@@ -93,3 +123,16 @@
 \expandafter\def\csname v:raw:ingest.provenance.passed\endcsname{35}
 \expandafter\def\csname v:raw:ssl.minutes\endcsname{40.3}
 \expandafter\def\csname v:raw:ssl.params.parameters\endcsname{515,473}
+\expandafter\def\csname v:raw:writers.qwen_1_5b.asserted\endcsname{194}
+\expandafter\def\csname v:raw:writers.qwen_1_5b.asserted_correct\endcsname{37}
+\expandafter\def\csname v:raw:writers.qwen_1_5b.unanswerable_asserted\endcsname{66}
+\expandafter\def\csname v:raw:writers.qwen_3b.asserted\endcsname{152}
+\expandafter\def\csname v:raw:writers.qwen_3b.asserted_correct\endcsname{41}
+\expandafter\def\csname v:raw:writers.qwen_3b.unanswerable_asserted\endcsname{29}
+\expandafter\def\csname v:raw:writers.qwen_7b.asserted\endcsname{129}
+\expandafter\def\csname v:raw:writers.qwen_7b.asserted_correct\endcsname{71}
+\expandafter\def\csname v:raw:writers.qwen_7b.figures_verified\endcsname{109}
+\expandafter\def\csname v:raw:writers.qwen_7b.figures_verified_correct\endcsname{67}
+\expandafter\def\csname v:raw:writers.qwen_7b.questions\endcsname{200}
+\expandafter\def\csname v:raw:writers.qwen_7b.unanswerable\endcsname{70}
+\expandafter\def\csname v:raw:writers.qwen_7b.unanswerable_asserted\endcsname{11}

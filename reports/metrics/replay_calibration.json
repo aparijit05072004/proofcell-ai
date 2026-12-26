@@ -1,0 +1,64 @@
+{
+  "questions": 200,
+  "asserted": 129,
+  "asserted_correct": 71,
+  "weights": [
+    0.4789,
+    0.8812,
+    0.3608
+  ],
+  "bias": -1.0185,
+  "l2": 0.02,
+  "highest_confidence": 0.6736,
+  "temperature": 0.9693,
+  "high": 0.8,
+  "low": 0.6667,
+  "cv_auroc": 0.6008,
+  "cv_ece": 0.0848,
+  "cv_brier": 0.2334,
+  "brier_of_base_rate": 0.2475,
+  "cv_release_curve": [
+    {
+      "threshold": 0.0,
+      "released": 129,
+      "wrong_share": 0.4496
+    },
+    {
+      "threshold": 0.4,
+      "released": 110,
+      "wrong_share": 0.3909
+    },
+    {
+      "threshold": 0.5,
+      "released": 99,
+      "wrong_share": 0.3939
+    },
+    {
+      "threshold": 0.6,
+      "released": 64,
+      "wrong_share": 0.4062
+    },
+    {
+      "threshold": 0.6667,
+      "released": 9,
+      "wrong_share": 0.2222
+    },
+    {
+      "threshold": 0.7,
+      "released": 0,
+      "wrong_share": null
+    },
+    {
+      "threshold": 0.8,
+      "released": 0,
+      "wrong_share": null
+    }
+  ],
+  "trace_model": {
+    "fit_traces": 1124,
+    "held_out_successful": 349,
+    "held_out_wrong_report": 400,
+    "auroc_successful_vs_wrong_report": 0.6344
+  },
+  "writer": "ollama:qwen2.5:7b"
+}

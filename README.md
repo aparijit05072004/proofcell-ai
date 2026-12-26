@@ -32,7 +32,7 @@ Details: [docs/experiments.md](docs/experiments.md).
 | EXP-1: does self-supervised denoising improve OCR over thresholding? | Numeric recall +13.3 points, but the character error rate does not differ reliably | H1 **not** supported |
 | EXP-2: does hybrid retrieval beat fixed-size dense retrieval? | Recall@5 +0.040 [+0.000, +0.079], MRR +0.058 [+0.027, +0.091] on 1,640 TAT-DQA questions. BM25 alone was better still | H2 supported, narrowly |
 | EXP-3: does ML find what rules cannot? | F1 0.759 for rules, 0.959 with XGBoost, on vendors never seen in training | H4 supported |
-| EXP-4: does RAG Replay reduce unsupported answers? | <!--EXP4-->Running on GitHub Actions, results follow | <!--EXP4V-->Pending |
+| EXP-4: does RAG Replay reduce unsupported answers? | Wrong answers fall from 34.8% to 1.4% of 210 questions, but only because 96% of the answerable ones are refused as well. Exact calculation alone: 26.2% wrong, and as many correct answers | H3 **not** supported |
 
 ## How it works
 
@@ -111,9 +111,9 @@ proofcell replay calibrate; proofcell replay eval    # EXP-4, needs Ollama; or r
 | SSL-DAE | `proofcell ssl train`, `export`, `eval` | [phase 4 report](reports/phase4_ssl_dae_report.md) | about 65 min |
 | Anomaly models | `proofcell anomaly train --rebuild` | [phase 5 report](reports/phase5_anomaly_report.md) | 2 min |
 | Retrieval | `proofcell rag eval` | [phase 6 report](reports/phase6_retrieval_report.md) | long, mostly the reranker |
-| RAG Replay | `proofcell replay calibrate`, `eval` | <!--EXP4R-->pending | several hours |
+| RAG Replay | `proofcell replay calibrate`, `eval` | [phase 9 report](reports/phase9_rag_replay_report.md) | about 2 h on 16 GitHub runners |
 
-Tests: `pytest tests/unit` (250 tests, 3 min) and `pytest -m integration` (needs the generated data and models). CI runs both, a
+Tests: `pytest tests/unit` (259 tests, 1-3 min) and `pytest -m integration` (needs the generated data and models). CI runs both, a
 coverage gate of 80%, a retrieval regression check and a smoke test of the Docker stack.
 
 ## Repository map
@@ -140,8 +140,8 @@ above. Experiment runs are logged to MLflow (`mlflow ui --backend-store-uri sqli
 
 - The audit suite is **synthetic**: fictional vendors, single-page invoices, half of the cases anomalous. The results show that the
   method works under controlled conditions, not how accurate it is on real invoices.
-- The local 1.5B model is a weak writer. Verification withholds many of its answers, and some wrong ones still get through.
-  EXP-4 measures both.
+- **Free questions work, but mostly end with a person.** The measured local models are right too rarely to pass the release threshold.
+  Most drafts are shown as withheld, including many correct ones ([EXP-4](docs/experiments.md#exp-4)). Case audits are not affected.
 - Hosted models are supported and covered by tests with simulated responses. They have not been evaluated with real keys.
 - A match is a recommendation, never a payment authorisation.
 

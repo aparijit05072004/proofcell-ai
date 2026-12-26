@@ -65,7 +65,8 @@ inherited from the case (train 135, val 31, test 34).
 | BAAI/bge-small-en-v1.5 | passage embeddings | MIT |
 | cross-encoder/ms-marco-MiniLM | optional reranking | Apache-2.0 |
 | cross-encoder/nli-deberta-v3-small | claim verification | Apache-2.0 |
-| Qwen2.5 1.5B Instruct | local answer drafts through Ollama | Apache-2.0 |
+| Qwen2.5 1.5B and 7B Instruct | local answer drafts through Ollama | Apache-2.0 |
+| Qwen2.5 3B Instruct | comparison on dev questions only, not used by the application | Qwen Research Licence (non-commercial) |
 
 Every model file is checked against a fixed SHA-256 when it is downloaded. Check the licence at the source before redistributing.
 

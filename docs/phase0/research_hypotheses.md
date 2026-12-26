@@ -32,6 +32,7 @@ RQ1-RQ3 carry the blueprint's numbering. RQ4 (EXP-3) and RQ5 are additions of th
 * **Statistics:** paired bootstrap CI and exact McNemar test. H3 is accepted only if, against the single LLM, the 95 % CI of the hallucination-rate difference lies below zero and that of the abstention-accuracy difference above zero (rule fixed on 2026-12-26, before the test run).
   * *Amendment (2026-12-26, before any test result was seen; an aborted run may have answered a few test questions, and its output was discarded unread):* H3 also requires a positive net benefit (correct +1, wrong -2, abstention 0). The first calibration, with a 1.5B writer, showed that a system that refuses every question would have passed the original rule. The amendment only makes acceptance harder.
 * **Writer:** the local model is chosen on dev among sizes that run without a GPU. Its dev calibration belongs to it.
+* **Result (2026-12-27):** not supported. Both differences point the right way (hallucination rate -33.3 points [-40.0, -26.2], abstention accuracy +18.7 [+9.3, +28.0]), but the net benefit is negative (-1.9 per 100 questions), because 96 % of the answerable questions were refused. See [experiments.md](../experiments.md#exp-4).
 * **Fixed in advance:** confidence is fitted on dev only. The release threshold follows from a stated cost (a wrong figure costs twice what a correct one earns), not from tuning.
 
 ## RQ4: Can learned detectors find anomalies that deterministic rules cannot? (EXP-3, Phase 5)

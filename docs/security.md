@@ -49,8 +49,9 @@ calculations of TAT-DQA train and dev this accepts 96% (`python -m proofcell.eva
 
 - **Pattern detection of injected instructions is incomplete by design.** Three of the ten payloads are not recognised. It only
   informs the reviewer, and no protection depends on it.
-- **A plausible misreading can still be released** in free questions, for example the right row but the wrong year. EXP-4 measures
-  how often. Case audits do not have this path, because no language model takes part.
+- **A plausible misreading can still be released** in free questions, for example the right row but the wrong year. In EXP-4,
+  3 of 210 questions ended in a wrong released answer, and only 5 were released at all. Case audits do not have this path, because no
+  language model takes part.
 - **PII masking is pattern based.** Names and addresses are not masked. For confidential documents use the local model.
 - **Login throttling is kept in memory** and per process. Put a reverse proxy with rate limits and TLS in front of a public
   deployment.
