@@ -12,6 +12,8 @@ JSONL file as they finish, which makes a run on a slow laptop resumable.
 from __future__ import annotations
 
 import json
+import os
+import platform
 import re
 import time
 from collections import Counter
@@ -28,7 +30,7 @@ from proofcell.agents.graph import AuditGraph, evidence_block, parse_refs
 from proofcell.agents.rag_replay import Calibration, ReplayEngine, Verdict
 from proofcell.agents.tools import AuditTools
 from proofcell.agents.trace_model import TraceModel, trace_features
-from proofcell.agents.verify import numbers_in, split_claims, verify_claims
+from proofcell.agents.verify import UNRESOLVED, numbers_in, split_claims, verify_claims
 from proofcell.core.config import Settings
 from proofcell.core.logger import get_logger
 from proofcell.core.money import to_decimal
@@ -68,7 +70,7 @@ class NoVerification(ReplayEngine):
         super().__init__(Calibration(), None, Path("does-not-exist"))
 
     def judge(self, claims, hits, retry, max_retries, evidence_found=True, page_text="") -> Verdict:
-        ok = bool(claims) and evidence_found
+        ok = bool(claims) and evidence_found and not any(UNRESOLVED in c.text for c in claims)
         return Verdict(claims, [0.0, 0.0, 0.0], float(ok), "answer" if ok else "abstain", None if ok else "MISSING_EVIDENCE")
 
 
@@ -346,7 +348,8 @@ def grade(row: dict, q: dict) -> dict:
     return row | {"asserted": asserted, "correct": correct, "hallucinated": asserted and not correct}
 
 
-def run_exp4(s: Settings, limit: int | None = None) -> dict:
+def run_exp4(s: Settings, limit: int | None = None, shard: str | None = None) -> dict:
+    """`shard` = "2/4" answers every fourth question only and writes no report; its JSONL file can be merged later."""
     if not (s.paths.models_dir / "replay" / "calibration.json").exists():
         raise SystemExit("Run `proofcell replay calibrate` first")
     index, _, questions = prepare(s, "test")
@@ -354,6 +357,9 @@ def run_exp4(s: Settings, limit: int | None = None) -> dict:
     full = AuditGraph(index, router, settings=s)
     plain = AuditGraph(index, router, replay=NoVerification(), nli=lambda pairs: np.zeros((len(pairs), 2)), settings=s)
     rows = Rows(s.paths.data_dir / "interim" / "replay" / "test.jsonl")
+    if shard:
+        part, parts = (int(x) for x in shard.split("/"))
+        questions = questions[part - 1::parts]
     for n, q in enumerate(questions[:limit], 1):
         if q["qid"] in rows.done:
             continue
@@ -366,7 +372,10 @@ def run_exp4(s: Settings, limit: int | None = None) -> dict:
                  f"{replay['answer'][:60]!r} ({replay['replays']} replays)")
     index.close()
     data = [rows.done[q["qid"]] for q in questions[:limit] if q["qid"] in rows.done]
+    if shard:
+        return {"shard": shard, "questions": len(data)}
     result = summarise(data, s)
+    result["platform"] = {"cpu_count": os.cpu_count(), "machine": platform.platform()}
     if limit is None:
         _write(s, result, data)
     return result
@@ -511,6 +520,7 @@ Diagnosed causes of replays: {causes}. Effect of verification on single answers:
   and scale words are ignored, and restating the working next to a figure is not penalised.
 - "Supported claims" uses the system's own checks, so it favours the proposed arm by construction. It is a diagnostic, not
   evidence for H3. It stands in for RAGAS faithfulness, which needs a strong judge model and therefore an API key.
+- Ran on `{r['platform']['machine']}` with {r['platform']['cpu_count']} CPU threads. Times are comparable between the arms, not with other reports.
 - Small local model, one question per report: absolute numbers would be higher with a hosted model.
 """
     (s.paths.reports_dir / "phase9_rag_replay_report.md").write_text(text, encoding="utf-8", newline="\n")

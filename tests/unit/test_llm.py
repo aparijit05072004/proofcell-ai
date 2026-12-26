@@ -56,6 +56,11 @@ def test_bad_arithmetic_raises(call):
         execute(CalcCall(**call))
 
 
+def test_share_and_rate_are_different_operations():
+    assert execute(CalcCall(operation="percent_of_total", operands=["25", "200"])).display == "12.5"
+    assert execute(CalcCall(operation="percent", operands=["200", "18"])).display == "36"
+
+
 def test_unknown_operation_is_rejected_by_schema():
     with pytest.raises(ValueError):
         CalcCall(operation="eval", operands=["1"])

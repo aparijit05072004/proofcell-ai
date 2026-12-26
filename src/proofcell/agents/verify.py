@@ -25,6 +25,7 @@ _NUM = re.compile(r"(?<![\w.,-])[($₹]*-?(?:\d{1,3}(?:,\d{2,3})+|\d+)(?:\.\d+)?
 _ID = re.compile(r"\b[A-Z]{2,4}-\d{2,4}(?:-\d{2,5})?\b")
 _SCALE = {"thousand": Decimal(1000), "million": Decimal(10) ** 6, "billion": Decimal(10) ** 9, "lakh": Decimal(10) ** 5,
           "crore": Decimal(10) ** 7}
+UNRESOLVED = "(calculation failed)"  # stands where the model referred to a result that does not exist
 CONSTANTS = {Decimal(1), Decimal(100)}  # allowed in a formula without evidence
 
 
@@ -76,7 +77,7 @@ def check_numbers(text: str, passages: list[str], calcs: list[CalcResult], quest
         grounded = all(o in known or o in CONSTANTS or any(o == r for r in computed) for o in operands)
         if grounded:
             computed.append(abs(Decimal(c.result)))
-    bad = []
+    bad = [UNRESOLVED] if UNRESOLVED in text else []
     for raw, value in numbers_in(text):
         scaled = [value * s for s in _SCALE.values()] if any(w in text.lower() for w in _SCALE) else []
         if value in known or any(_close(value, r) for r in computed) or any(s in known for s in scaled):
@@ -135,9 +136,11 @@ def verify_claims(claims: list[tuple[str, list[int]]], evidence: list[Chunk], ca
         c.numbers_ok = not c.bad_numbers
         # state calculation results as premises: NLI judges wording, arithmetic is settled above
         facts = " ".join(f"The {k.operation.replace('_', ' ')} of {', '.join(k.operands)} is {k.display}." for k in calcs)
+        # a bare figure says nothing without its question
+        hypothesis = text if len(re.findall(r"[A-Za-z]{2,}", text)) >= 3 else f"{question} {text}".strip()
         for p in passages:
             for w in focus(p, f"{question} {text}"):
-                pairs.append((f"{w}\n{facts}".strip(), text))
+                pairs.append((f"{w}\n{facts}".strip(), hypothesis))
                 owner.append(len(out))
         out.append(c)
     if pairs:

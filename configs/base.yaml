@@ -96,7 +96,7 @@ llm:                         # Phase 7. API keys come from .env; without them th
     vision: ["gemini:gemini-3.8-flash"]
   ollama_enabled: true
   ollama_url: http://localhost:11434
-  ollama_num_ctx: 4096
+  ollama_num_ctx: 6144          # a replay may send two whole pages; a longer prompt would lose its beginning
   daily_token_budget: 400000
   max_output_tokens: 700
 

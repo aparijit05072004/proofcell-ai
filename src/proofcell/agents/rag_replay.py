@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 
 from proofcell.agents.trace_model import TraceModel, trace_features
-from proofcell.agents.verify import Claim, numbers_in
+from proofcell.agents.verify import UNRESOLVED, Claim, numbers_in
 from proofcell.core.config import get_settings
 from proofcell.rag.retriever import Hit
 
@@ -108,7 +108,8 @@ def diagnose(claims: list[Claim], hits: list[Hit], evidence_found: bool, page_te
     bad = [b for c in claims for b in c.bad_numbers]
     if bad:
         on_page = {v for _, v in numbers_in(page_text)}
-        if all(v in on_page for b in bad for _, v in numbers_in(b)):
+        values = [v for b in bad for _, v in numbers_in(b)]
+        if values and all(v in on_page for v in values):
             return "POOR_CHUNKING"
         return "ARITHMETIC_ERROR"
     if any(c.doc_type == "work_order" and re.search(r"\brate\b", " ".join(x.text for x in claims), re.I) for c in cited) \
@@ -130,9 +131,10 @@ def replay_plan(cause: str, question: str, claims: list[Claim], filters: dict, e
         plan["query"] = f"{question} revised rate supplementary agreement"
         plan["filters"].pop("doc_type", None)
     elif cause == "ARITHMETIC_ERROR":
-        bad = ", ".join(b for c in claims for b in c.bad_numbers)
+        bad = ", ".join(b for c in claims for b in c.bad_numbers if b != UNRESOLVED)
         plan["feedback"] = (f"The figures {bad} are not in the evidence. Copy operands from the evidence and put every computed "
-                            "figure into \"calculations\", then refer to it as #0.")
+                            "figure into \"calculations\", then refer to it as #0." if bad else
+                            "You referred to #0 without a valid calculation. Add the calculation, or copy the printed figure.")
     elif cause == "UNSUPPORTED_CLAIM":
         plan["whole_page"] = True
         plan["feedback"] = "State only what the evidence says, using its own wording."

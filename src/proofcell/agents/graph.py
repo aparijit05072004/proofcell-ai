@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field
 from proofcell.agents.rag_replay import CAUSES, ReplayEngine, replay_plan
 from proofcell.agents.state import AuditState
 from proofcell.agents.tools import CASE_ID, AuditTools, CaseAudit, crop_png
-from proofcell.agents.verify import split_claims, verify_claims
+from proofcell.agents.verify import UNRESOLVED, split_claims, verify_claims
 from proofcell.core.config import Settings, get_settings
 from proofcell.core.exceptions import EvidenceError
 from proofcell.core.logger import get_logger
@@ -47,11 +47,13 @@ class Decomposition(BaseModel):
 
 
 class GroundedAnswer(BaseModel):
+    """Field order is generation order under a JSON grammar: look first, judge last."""
+
+    quotes: list[str] = Field(max_length=6)
+    calculations: list[CalcCall] = Field(max_length=6)
+    answer: str
+    citations: list[str] = Field(max_length=6)
     evidence_found: bool
-    quotes: list[str] = Field(default_factory=list, max_length=8)
-    calculations: list[CalcCall] = Field(default_factory=list, max_length=6)
-    answer: str = ""
-    citations: list[str] = Field(default_factory=list, max_length=8)
 
 
 class CriticVerdict(BaseModel):
@@ -387,7 +389,7 @@ def substitute(answer: str, calcs: list[CalcResult]) -> str:
 
     def repl(m: re.Match) -> str:
         i = int(m.group(1))
-        return calcs[i].display if i < len(calcs) else "(calculation failed)"
+        return calcs[i].display if i < len(calcs) else UNRESOLVED
 
     return re.sub(r"#(\d+)", repl, answer)
 

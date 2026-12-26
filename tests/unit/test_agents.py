@@ -52,6 +52,10 @@ def graph(llm, nli=agree, chunks=None):
     return AuditGraph(index, router, replay=ReplayEngine(Calibration(), None), nli=nli, settings=s)
 
 
+def chunk_for(text):
+    return Chunk(chunk_id="c", doc_id="d", page_num=1, chunk_type="table", text=text, parent_id="d:p1")
+
+
 # ---------------------------------------------------------------------------- verification
 def test_numbers_ignore_ids_and_normalise_grouping():
     assert [str(v) for _, v in numbers_in("INV-2026-0412 bills 12,00,000.00, credit (2.3), GST 18%")] == ["1200000.00", "2.3", "18"]
@@ -108,6 +112,19 @@ def test_unsourced_figure_is_never_released_even_with_high_confidence():
     eager = Calibration(weights=[50, 0, 0], bias=0, high=0.5, low=0.1)
     v = ReplayEngine(eager, None).judge([Claim("9", [0], False, ["9"], 0.99)], [hit()], 2, 2)
     assert (v.action, v.confidence > 0.9) == ("abstain", True)
+
+
+def test_unresolved_reference_counts_as_an_unsupported_figure():
+    c = verify_claims([("Revenue changed by (calculation failed).", [0])], [chunk_for(TABLE)], [], "", agree)[0]
+    assert not c.numbers_ok and diagnose([c], [Hit(chunk_for(TABLE), 1.0)], True, TABLE) == "ARITHMETIC_ERROR"
+    assert "without a valid calculation" in replay_plan("ARITHMETIC_ERROR", "q", [c], {}, 1)["feedback"]
+
+
+def test_a_bare_figure_is_judged_together_with_its_question():
+    seen = []
+    verify_claims([("196.9", [0])], [chunk_for(TABLE)], [], "What were the Americas assets in 2019?",
+                  lambda pairs: seen.extend(pairs) or agree(pairs))
+    assert seen[0][1] == "What were the Americas assets in 2019? 196.9"
 
 
 def test_trace_model_flags_flat_retrieval():

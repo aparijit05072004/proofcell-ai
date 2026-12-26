@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from proofcell.core.money import calc, format_inr, to_decimal
 
-Operation = Literal["add", "subtract", "multiply", "divide", "percent", "percent_change", "average", "max", "min", "count"]
+Operation = Literal["add", "subtract", "multiply", "divide", "percent", "percent_of_total", "percent_change", "average", "max", "min", "count"]
 _REF = re.compile(r"#(\d+)")
 
 
@@ -44,6 +44,10 @@ def _run(op: str, x: list[Decimal]) -> Decimal:
         if len(x) != 2:
             raise ValueError("percent_change needs exactly (new, old)")
         return calc("divide", [calc("subtract", x), x[1]]) * 100
+    if op == "percent_of_total":  # (part, whole); "percent" is a rate applied to an amount, as in GST
+        if len(x) != 2:
+            raise ValueError("percent_of_total needs exactly (part, whole)")
+        return calc("divide", x) * 100
     if op == "average":
         return calc("divide", [calc("add", x), len(x)])
     if op in ("max", "min"):

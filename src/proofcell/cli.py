@@ -351,7 +351,7 @@ def cmd_replay(args) -> int:
     s = _settings()
     from proofcell.eval import replay
 
-    _print(replay.calibrate(s, args.limit) if args.action == "calibrate" else replay.run_exp4(s, args.limit))
+    _print(replay.calibrate(s, args.limit) if args.action == "calibrate" else replay.run_exp4(s, args.limit, args.shard))
     return 0
 
 
@@ -501,6 +501,7 @@ def build_parser() -> argparse.ArgumentParser:
     y = sub.add_parser("replay", help="Phase 9 calibration and EXP-4")
     y.add_argument("action", choices=["calibrate", "eval"])
     y.add_argument("--limit", type=int, help="only the first N questions (quick check, no report)")
+    y.add_argument("--shard", help="eval: answer only part i of n, e.g. 2/4 (no report)")
     y.set_defaults(fn=cmd_replay)
 
     sub.add_parser("mcp", help="read-only MCP server on stdio").set_defaults(fn=cmd_mcp)

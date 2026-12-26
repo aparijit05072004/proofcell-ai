@@ -1,0 +1,83 @@
+# RAG Replay calibration (dev) and EXP-4 (test) with a local model on GitHub's CPU runners.
+# On demand only. Results are uploaded as an artifact; they are reviewed and committed by hand.
+name: exp4
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  MODEL: qwen2.5:1.5b
+
+jobs:
+  calibrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps: &setup
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.15"
+      - uses: astral-sh/setup-uv@v6
+      - run: uv pip install --system -e ".[app]"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            models/rag
+            data/raw/tatdqa
+          key: exp4-inputs-${{ hashFiles('src/proofcell/data/public.py', 'src/proofcell/rag/onnx_text.py') }}
+      - run: proofcell models download-text
+      - run: proofcell data download --only tatdqa
+      - run: proofcell data generate
+      - name: Ollama
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          for _ in $(seq 30); do curl -fs http://localhost:11434/api/version && break; sleep 2; done
+          ollama pull "$MODEL"
+          ollama show "$MODEL"
+      - name: Results of earlier jobs
+        uses: actions/download-artifact@v5
+        with:
+          path: .
+          merge-multiple: true
+        continue-on-error: true
+      - name: Run
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          case "$GITHUB_JOB" in
+            calibrate) proofcell replay calibrate ;;
+            answer)    proofcell replay eval --shard "$SHARD/4"
+                       mv data/interim/replay/test.jsonl "data/interim/replay/test-$SHARD.jsonl" ;;
+            report)    cat data/interim/replay/test-?.jsonl > data/interim/replay/test.jsonl
+                       proofcell replay eval ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ github.job }}-${{ matrix.shard || 'all' }}
+          include-hidden-files: true
+          path: |
+            data/interim/replay/*.jsonl
+            models/replay
+            reports/metrics/replay_calibration.json
+            reports/metrics/exp4_*
+            reports/phase9_rag_replay_report.md
+            configs/base.yaml
+
+  answer:
+    needs: calibrate
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps: *setup
+
+  report:
+    needs: answer
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps: *setup
