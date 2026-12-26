@@ -1,0 +1,6 @@
+outs:
+- md5: 6ae70292a20ba0a01784c1bf15230641.dir
+  size: 103566417
+  nfiles: 3
+  hash: md5
+  path: finqa

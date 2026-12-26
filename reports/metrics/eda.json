@@ -1,0 +1,444 @@
+{
+  "synthetic": {
+    "cases": 500,
+    "vendors": 100,
+    "erp_rows": 4329,
+    "scenario_by_split": {
+      "clean": {
+        "test": 27,
+        "train": 122,
+        "val": 26
+      },
+      "duplicate_id": {
+        "test": 4,
+        "train": 22,
+        "val": 4
+      },
+      "missing_supplement": {
+        "test": 1,
+        "train": 7,
+        "val": 2
+      },
+      "missing_tax": {
+        "test": 5,
+        "train": 20,
+        "val": 5
+      },
+      "near_threshold": {
+        "test": 6,
+        "train": 20,
+        "val": 4
+      },
+      "quantity_mismatch": {
+        "test": 4,
+        "train": 21,
+        "val": 5
+      },
+      "quantity_spike": {
+        "test": 4,
+        "train": 21,
+        "val": 5
+      },
+      "rate_inflation": {
+        "test": 4,
+        "train": 22,
+        "val": 4
+      },
+      "rate_spike": {
+        "test": 4,
+        "train": 21,
+        "val": 5
+      },
+      "revised_rate": {
+        "test": 12,
+        "train": 52,
+        "val": 11
+      },
+      "total_error": {
+        "test": 4,
+        "train": 22,
+        "val": 4
+      }
+    },
+    "category_counts": {
+      "none": 250,
+      "calculation_discrepancy": 120,
+      "suspected_anomaly": 90,
+      "documentation_issue": 40
+    },
+    "flag_rate_by_split": {
+      "test": 0.48,
+      "train": 0.5029,
+      "val": 0.5067
+    },
+    "detectable_by": {
+      "rules": 160,
+      "ml": 90
+    },
+    "claimed_inr": {
+      "count": 500.0,
+      "mean": 2570392.68,
+      "std": 2574786.52,
+      "min": 30280.0,
+      "25%": 859363.62,
+      "50%": 1739965.62,
+      "75%": 3405479.68,
+      "max": 22261896.89
+    },
+    "lines_per_invoice": {
+      "1": 81,
+      "2": 242,
+      "3": 145,
+      "4": 32
+    },
+    "supplement_cases": 75,
+    "erp_rate_cv_by_item": {
+      "ATT": 0.0653,
+      "BRK": 0.0755,
+      "EXC": 0.0695,
+      "FIL": 0.0671,
+      "GSB": 0.0647,
+      "PCC": 0.0619,
+      "PLS": 0.0669,
+      "RCC": 0.0681,
+      "SHT": 0.0702,
+      "STL": 0.0691
+    },
+    "erp_rows_per_vendor": {
+      "count": 100.0,
+      "mean": 43.3,
+      "std": 9.8,
+      "min": 25.0,
+      "25%": 35.0,
+      "50%": 43.0,
+      "75%": 52.0,
+      "max": 62.0
+    },
+    "scans": {
+      "count": 200,
+      "by_split": {
+        "train": 135,
+        "test": 34,
+        "val": 31
+      },
+      "degradation": {
+        "angle_deg": {
+          "min": 2.004,
+          "mean": 3.456,
+          "max": 4.992
+        },
+        "blur_sigma": {
+          "min": 0.601,
+          "mean": 0.983,
+          "max": 1.394
+        },
+        "motion_px": {
+          "min": 0.0,
+          "mean": 2.225,
+          "max": 5.0
+        },
+        "noise_sigma": {
+          "min": 4.037,
+          "mean": 7.998,
+          "max": 11.95
+        },
+        "salt_pepper": {
+          "min": 0.002,
+          "mean": 0.006,
+          "max": 0.01
+        },
+        "shade_min": {
+          "min": 0.72,
+          "mean": 0.84,
+          "max": 0.949
+        },
+        "shade_dir": {
+          "min": 0.002,
+          "mean": 3.017,
+          "max": 6.23
+        },
+        "jpeg_quality": {
+          "min": 55.0,
+          "mean": 67.79,
+          "max": 80.0
+        }
+      }
+    }
+  },
+  "funsd": {
+    "train": {
+      "forms": 149,
+      "entities": 7411,
+      "words": 22512,
+      "labels": {
+        "other": 902,
+        "question": 3266,
+        "answer": 2802,
+        "header": 441
+      }
+    },
+    "test": {
+      "forms": 50,
+      "entities": 2332,
+      "words": 8973,
+      "labels": {
+        "other": 312,
+        "question": 1077,
+        "answer": 821,
+        "header": 122
+      }
+    }
+  },
+  "finqa": {
+    "train": {
+      "questions": 6251,
+      "operations": {
+        "divide": 4445,
+        "subtract": 2739,
+        "add": 1512,
+        "multiply": 567,
+        "greater": 124,
+        "table_average": 95,
+        "table_max": 48,
+        "table_sum": 36,
+        "table_min": 27,
+        "exp": 5
+      },
+      "mean_program_steps": 1.54,
+      "mean_table_rows": 6.3
+    },
+    "dev": {
+      "questions": 883,
+      "operations": {
+        "divide": 636,
+        "subtract": 416,
+        "add": 180,
+        "multiply": 83,
+        "table_average": 19,
+        "greater": 10,
+        "table_max": 8,
+        "table_min": 5,
+        "table_sum": 4,
+        "exp": 1
+      },
+      "mean_program_steps": 1.54,
+      "mean_table_rows": 6.3
+    },
+    "test": {
+      "questions": 1147,
+      "operations": {
+        "divide": 820,
+        "subtract": 521,
+        "add": 260,
+        "multiply": 109,
+        "greater": 20,
+        "table_average": 15,
+        "table_max": 10,
+        "table_sum": 10,
+        "table_min": 4,
+        "exp": 3
+      },
+      "mean_program_steps": 1.54,
+      "mean_table_rows": 6.6
+    }
+  },
+  "tatdqa": {
+    "train": {
+      "documents": 2207,
+      "questions": 13251,
+      "answer_types": {
+        "span": 5737,
+        "multi-span": 1656,
+        "arithmetic": 5553,
+        "count": 305
+      },
+      "scales": {
+        "none": 6459,
+        "thousand": 2518,
+        "million": 2150,
+        "percent": 2104,
+        "billion": 20
+      },
+      "arithmetic_share": 0.419
+    },
+    "dev": {
+      "documents": 274,
+      "questions": 1644,
+      "answer_types": {
+        "multi-span": 216,
+        "arithmetic": 706,
+        "span": 690,
+        "count": 32
+      },
+      "scales": {
+        "none": 781,
+        "percent": 265,
+        "million": 246,
+        "thousand": 345,
+        "billion": 7
+      },
+      "arithmetic_share": 0.429
+    },
+    "test_gold": {
+      "documents": 277,
+      "questions": 1663,
+      "answer_types": {
+        "span": 714,
+        "count": 40,
+        "arithmetic": 699,
+        "multi-span": 210
+      },
+      "scales": {
+        "thousand": 319,
+        "none": 836,
+        "percent": 294,
+        "million": 214
+      },
+      "arithmetic_share": 0.42
+    }
+  },
+  "doclaynet": {
+    "pages": 600,
+    "by_split": {
+      "train": 480,
+      "validation": 120
+    },
+    "by_category": {
+      "financial_reports": {
+        "train": 480,
+        "validation": 120
+      }
+    },
+    "source_documents": 237,
+    "documents_in_both_splits": 0,
+    "mean_text_cells": 92.2
+  },
+  "sources": {
+    "funsd/dataset.zip": {
+      "url": "https://guillaumejaume.github.io/FUNSD/dataset.zip",
+      "file": "funsd/dataset.zip",
+      "bytes": 16838830,
+      "sha256": "c31735649e4f441bcbb4fd0f379574f7520b42286e80b01d80b445649d54761f",
+      "licence": "research use (see FUNSD site)",
+      "retrieved_at": "2026-12-24T16:40:07+00:00"
+    },
+    "finqa/train.json": {
+      "url": "https://raw.githubusercontent.com/czyssrs/FinQA/main/dataset/train.json",
+      "file": "finqa/train.json",
+      "bytes": 78216616,
+      "sha256": "49f237eb9779b569473b26b08048867d04635a7cc39ad6a7a5664c55bb428db6",
+      "licence": "MIT",
+      "retrieved_at": "2026-12-24T16:40:40+00:00"
+    },
+    "finqa/dev.json": {
+      "url": "https://raw.githubusercontent.com/czyssrs/FinQA/main/dataset/dev.json",
+      "file": "finqa/dev.json",
+      "bytes": 10954658,
+      "sha256": "a847fb7e0d61a3125a1e2909852df6b89f1ee64d2c5ff1bf689e332214deee51",
+      "licence": "MIT",
+      "retrieved_at": "2026-12-24T16:40:44+00:00"
+    },
+    "finqa/test.json": {
+      "url": "https://raw.githubusercontent.com/czyssrs/FinQA/main/dataset/test.json",
+      "file": "finqa/test.json",
+      "bytes": 14395143,
+      "sha256": "831dbfb2e785dbc227f895ce3f24046433467aec67b09db2bd6ac7692a8a30dc",
+      "licence": "MIT",
+      "retrieved_at": "2026-12-24T16:40:50+00:00"
+    },
+    "tatdqa/tatdqa_dataset_train.json": {
+      "url": "https://huggingface.co/datasets/next-tat/TAT-DQA/resolve/main/tatdqa_dataset_train.json",
+      "file": "tatdqa/tatdqa_dataset_train.json",
+      "bytes": 9722633,
+      "sha256": "3025b4ca9c3c87f5ecd2c504371e1ee92929ef1f31d8a3ac38bc3a5376582fab",
+      "licence": "CC BY 4.0",
+      "retrieved_at": "2026-12-24T16:51:15+00:00"
+    },
+    "tatdqa/tatdqa_dataset_dev.json": {
+      "url": "https://huggingface.co/datasets/next-tat/TAT-DQA/resolve/main/tatdqa_dataset_dev.json",
+      "file": "tatdqa/tatdqa_dataset_dev.json",
+      "bytes": 1210555,
+      "sha256": "07395642f317754ed22bd8330525af7c1e15b7189efdf046cd0a257fc3178fcb",
+      "licence": "CC BY 4.0",
+      "retrieved_at": "2026-12-24T16:51:15+00:00"
+    },
+    "tatdqa/tatdqa_dataset_test.json": {
+      "url": "https://huggingface.co/datasets/next-tat/TAT-DQA/resolve/main/tatdqa_dataset_test.json",
+      "file": "tatdqa/tatdqa_dataset_test.json",
+      "bytes": 351652,
+      "sha256": "92e20a746efc203936fa38d76e3f3762df4f7a15b815bb6c247a5a1049d27982",
+      "licence": "CC BY 4.0",
+      "retrieved_at": "2026-12-24T16:51:15+00:00"
+    },
+    "tatdqa/tatdqa_dataset_test_gold.json": {
+      "url": "https://huggingface.co/datasets/next-tat/TAT-DQA/resolve/main/tatdqa_dataset_test_gold.json",
+      "file": "tatdqa/tatdqa_dataset_test_gold.json",
+      "bytes": 1229595,
+      "sha256": "e6758315b839203a72e05f8849ce4d56fc8d6d7c34dc0240352769014807f5da",
+      "licence": "CC BY 4.0",
+      "retrieved_at": "2026-12-24T16:51:15+00:00"
+    },
+    "tatdqa/tatdqa_docs_dev.zip": {
+      "url": "https://huggingface.co/datasets/next-tat/TAT-DQA/resolve/main/tatdqa_docs_dev.zip",
+      "file": "tatdqa/tatdqa_docs_dev.zip",
+      "bytes": 155773433,
+      "sha256": "0e463045f3f89dcfd0e7238480fc931bd5f301883d9a022d4bd54d3f9c3ee080",
+      "licence": "CC BY 4.0",
+      "retrieved_at": "2026-12-24T16:51:16+00:00"
+    },
+    "tatdqa/tatdqa_docs_test.zip": {
+      "url": "https://huggingface.co/datasets/next-tat/TAT-DQA/resolve/main/tatdqa_docs_test.zip",
+      "file": "tatdqa/tatdqa_docs_test.zip",
+      "bytes": 173931848,
+      "sha256": "83c3baf38102fe5b17041efe41ea770912e6afa32eb603fece5337318259ffc8",
+      "licence": "CC BY 4.0",
+      "retrieved_at": "2026-12-24T16:57:05+00:00"
+    },
+    "doclaynet/pages.jsonl": {
+      "url": "https://datasets-server.huggingface.co/rows?dataset=docling-project/DocLayNet-v1.2&config=default",
+      "file": "doclaynet/pages.jsonl",
+      "bytes": 154193,
+      "sha256": "3377a7d48e6b9def58f01ecde334868ea6e4a970e206aba7822c86ef77463738",
+      "licence": "CDLA-Permissive-1.0",
+      "retrieved_at": "2026-12-24T18:07:35+00:00"
+    }
+  },
+  "checks": {
+    "no_vendor_overlap_between_splits": {
+      "pass": true,
+      "detail": {
+        "train&val": 0,
+        "train&test": 0,
+        "val&test": 0
+      }
+    },
+    "splits_csv_matches_labels": {
+      "pass": true,
+      "detail": null
+    },
+    "unique_case_ids": {
+      "pass": true,
+      "detail": null
+    },
+    "every_case_has_core_documents": {
+      "pass": true,
+      "detail": []
+    },
+    "every_scenario_in_every_split": {
+      "pass": true,
+      "detail": null
+    },
+    "anomaly_share_between_30_and_70pct": {
+      "pass": true,
+      "detail": 0.5
+    },
+    "erp_history_covers_every_vendor": {
+      "pass": true,
+      "detail": []
+    },
+    "erp_invoice_ids_disjoint_from_audit_invoices": {
+      "pass": true,
+      "detail": null
+    }
+  }
+}

@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# Secrets: only the template is versioned
+.env
+.env.*
+!.env.example
+
+# Local run state (MLflow store, logs). Experiments are reproducible via `dvc repro`.
+mlflow.db
+mlartifacts/
+logs/
+
+# Data and models are versioned with DVC (see dvc.yaml / *.dvc); DVC writes the
+# per-folder .gitignore entries for the files it tracks. Scratch outputs:
+data/interim/
+data/processed/canonical/
+data/chroma_db/
+data/raw/tatdqa/docs/
+data/processed/invoice_ledger.json
+*.partial

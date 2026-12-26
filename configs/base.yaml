@@ -1,0 +1,67 @@
+# ProofCell AI base configuration. Every value can be overridden with an environment
+# variable (PROOFCELL_<SECTION>__<KEY>, e.g. PROOFCELL_ANOMALY__AMOUNT_TOLERANCE_INR=0.5)
+# or a .env file. DVC reads the `seed`, `synthetic`, `ssl` and `anomaly` sections as params.
+
+app_env: development
+seed: 42
+log_level: INFO
+
+paths:
+  data_dir: data
+  raw_dir: data/raw
+  synthetic_dir: data/synthetic
+  derived_dir: data/derived
+  processed_dir: data/processed
+  models_dir: models
+  reports_dir: reports
+  logs_dir: logs
+  chroma_dir: data/chroma_db
+
+synthetic:
+  n_vendors: 100            # 5 cases per vendor -> 500 cases
+  cases_per_vendor: 5
+  split_ratios: [0.70, 0.15, 0.15]
+  scan_fraction: 0.40       # share of invoices that also get a degraded scan
+  erp_history_min: 18       # historical ERP invoices per vendor
+  erp_history_max: 30
+
+ingestion:
+  render_dpi: 200
+  ocr_engine: auto          # auto | ppocr | tesseract
+  ocr_device: CPU           # OpenVINO device (CPU, GPU for Intel iGPU)
+  ocr_det_model: ch_PP-OCRv4_det_infer.onnx
+  ocr_rec_model: ch_PP-OCRv4_rec_infer.onnx
+  ocr_min_confidence: 0.50
+  native_text_min_chars: 25 # fewer characters on a PDF page -> treat it as scanned
+  max_deskew_deg: 10.0
+  # Invert white-on-dark header bands before OCR. Validation A/B (31 scans, 2026-12-25):
+  # off = 99.8% field accuracy / 93.5% decision agreement, on = 93.2% / 83.9%. Kept off.
+  invert_dark_bands: false
+
+ssl:
+  profile: cpu_local        # cpu_local | colab_t4
+  patch_size: 256
+  latent_dim: 256
+  mask_ratio: [0.15, 0.25]
+  mask_block: 32
+  lambda_l1: 0.7
+  lambda_ssim: 0.3
+  lr: 0.001
+  weight_decay: 0.0001
+  profiles:
+    colab_t4: {patch_size: 256, batch_size: 32, epochs: 30, patches_per_epoch: 20000, max_minutes: 120, patience: 5}
+    cpu_local: {patch_size: 128, batch_size: 16, epochs: 12, patches_per_epoch: 1600, max_minutes: 40, patience: 4}
+  onnx_file: ssl_dae.onnx
+
+anomaly:
+  amount_tolerance_inr: 1.0        # |claimed - supported| above this is a discrepancy
+  quantity_tolerance: 0.01
+  approval_limits_inr: [500000, 1000000, 2500000]
+  near_threshold_band: [0.95, 0.999]
+  iforest: {n_estimators: 300, max_samples: auto}
+  xgboost: {n_estimators: 400, max_depth: 3, learning_rate: 0.05, subsample: 0.8,
+            colsample_bytree: 0.8, min_child_weight: 2, early_stopping_rounds: 40}
+  bootstrap_resamples: 2000
+
+# Phase 7+ (kept here so .env overrides have a home); never commit real keys.
+sqlite_url: sqlite:///./data/proofcell.db

@@ -1,0 +1,128 @@
+# Reproducible Phase 2-5 pipeline. `dvc repro` re-runs only stages whose inputs changed.
+# Raw downloads (data/raw) and OCR models (models/ocr) are tracked with `dvc add` (*.dvc files).
+stages:
+  generate:
+    cmd: proofcell data generate --overwrite
+    deps:
+      - src/proofcell/data/synthetic_generator.py
+    params:
+      - configs/base.yaml:
+          - seed
+          - synthetic
+    outs:
+      - data/synthetic
+
+  scans:
+    cmd: proofcell data scans --overwrite
+    deps:
+      - data/synthetic
+      - src/proofcell/data/scans.py
+    params:
+      - configs/base.yaml:
+          - synthetic.scan_fraction
+          - ingestion.render_dpi
+    outs:
+      - data/derived/scans
+
+  eda:
+    cmd: proofcell data eda
+    deps:
+      - data/synthetic
+      - data/derived/scans
+      - data/raw
+      - src/proofcell/data/eda.py
+    outs:
+      - reports/phase2_eda.md:
+          cache: false
+      - reports/figures/eda_synthetic.png:
+          cache: false
+    metrics:
+      - reports/metrics/eda.json:
+          cache: false
+
+  validate_ingestion:
+    cmd: proofcell validate-ingestion
+    deps:
+      - data/synthetic
+      - data/derived/scans
+      - data/raw/funsd
+      - models/ocr
+      - src/proofcell/ingestion
+      - src/proofcell/anomaly/rules.py
+    params:
+      - configs/base.yaml:
+          - ingestion
+    outs:
+      - reports/phase3_ingestion_validation.md:
+          cache: false
+      - data/processed/phase3_scan_decisions.csv:
+          cache: false
+    metrics:
+      - reports/metrics/ingestion.json:
+          cache: false
+
+  ssl_train:
+    cmd: proofcell ssl train
+    deps:
+      - data/raw/doclaynet
+      - data/synthetic
+      - src/proofcell/ssl/dae_model.py
+      - src/proofcell/ssl/corruptions.py
+      - src/proofcell/ssl/dataset.py
+      - src/proofcell/ssl/losses.py
+      - src/proofcell/ssl/train.py
+    params:
+      - configs/base.yaml:
+          - ssl
+    outs:
+      - models/ssl_dae.pt
+    metrics:
+      - reports/metrics/ssl_dae_training.json:
+          cache: false
+
+  ssl_export:
+    cmd: proofcell ssl export
+    deps:
+      - models/ssl_dae.pt
+      - src/proofcell/ssl/export.py
+    outs:
+      - models/ssl_dae.onnx
+      - models/ssl_dae.json:
+          cache: false
+
+  exp1:
+    cmd: proofcell ssl eval
+    deps:
+      - models/ssl_dae.onnx
+      - models/ocr
+      - data/derived/scans
+      - data/raw/funsd
+      - src/proofcell/ssl/evaluate.py
+      - src/proofcell/ssl/inference.py
+    outs:
+      - reports/phase4_ssl_dae_report.md:
+          cache: false
+    metrics:
+      - reports/metrics/exp1_ocr.json:
+          cache: false
+
+  anomaly:
+    cmd: proofcell anomaly train --rebuild
+    deps:
+      - data/synthetic
+      - src/proofcell/anomaly
+      - src/proofcell/ingestion
+    params:
+      - configs/base.yaml:
+          - anomaly
+    outs:
+      - models/anomaly
+      - data/processed/features.csv
+      - data/processed/findings
+      - data/processed/anomaly_scores.csv:
+          cache: false
+      - reports/phase5_anomaly_report.md:
+          cache: false
+    metrics:
+      - reports/metrics/anomaly.json:
+          cache: false

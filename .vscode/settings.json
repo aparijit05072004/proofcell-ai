@@ -1,0 +1,13 @@
+{
+  "python.defaultInterpreterPath": "${env:USERPROFILE}\\.venvs\\proofcell-ai\\Scripts\\python.exe",
+  "python.analysis.extraPaths": ["./src"],
+  "python.testing.unittestEnabled": false,
+  "python.testing.pytestEnabled": true,
+  "python.testing.pytestArgs": ["tests"],
+  "[python]": {
+    "editor.defaultFormatter": "charliermarsh.ruff",
+    "editor.codeActionsOnSave": { "source.organizeImports": "explicit" }
+  },
+  "files.exclude": { "**/__pycache__": true, "mlartifacts": true },
+  "jupyter.notebookFileRoot": "${workspaceFolder}"
+}

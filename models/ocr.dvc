@@ -1,0 +1,6 @@
+outs:
+- md5: bbe347de862a18b2d172a5ed4b03039f.dir
+  size: 24599392
+  nfiles: 6
+  hash: md5
+  path: ocr

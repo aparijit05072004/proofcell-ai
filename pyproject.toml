@@ -1,0 +1,87 @@
+[build-system]
+requires = ["setuptools>=80"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "proofcell-ai"
+version = "0.5.0"
+description = "Self-supervised multimodal document intelligence for verifiable financial auditing"
+readme = "README.md"
+requires-python = ">=3.15"
+license = { text = "MIT" }
+authors = [{ name = "ProofCell AI" }]
+dependencies = [
+    # core / config / logging
+    "numpy>=2.5",
+    "pandas>=3.1",
+    "scipy>=1.18",
+    "pydantic>=2.14",
+    "pydantic-settings>=2.16",
+    "pyyaml>=6.0.5",
+    "loguru>=0.8",
+    "python-dotenv>=1.2",
+    # ingestion (Phase 3)
+    "pymupdf>=1.28",
+    "pdfplumber>=0.11.11",
+    "openpyxl>=3.1.5",
+    "pillow>=13.0",
+    "opencv-python-headless>=5.1",
+    "python-docx>=1.2",
+    "sqlalchemy>=2.1",
+    "openvino>=2026.5",
+    "pytesseract>=0.3.13",
+    "rapidfuzz>=4.0",
+    # synthetic data (Phase 2)
+    "reportlab>=5.2",
+    "faker>=40.0",
+    # anomaly ML (Phase 5)
+    "scikit-learn>=1.10",
+    "xgboost>=3.5",
+    "shap>=0.54",
+    "joblib>=1.6",
+    "matplotlib>=3.11",
+]
+
+[project.optional-dependencies]
+ssl = ["torch>=2.16", "onnx>=1.24", "onnxscript>=0.7"]
+mlops = ["dvc>=3.67", "mlflow>=3.19"]
+dev = [
+    "pytest>=9.2",
+    "pytest-cov>=7.1",
+    "ruff>=0.17",
+    "ipykernel>=7.4",
+    "nbconvert>=7.18",
+    "nbclient>=0.10",
+    "nbformat>=5.10",
+]
+
+[project.scripts]
+proofcell = "proofcell.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py314"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+ignore = ["E501", "B008", "RUF001", "RUF002", "RUF003", "SIM108"]
+
+[tool.ruff.lint.per-file-ignores]
+"*.ipynb" = ["E402"]  # notebooks import where a cell first needs a module
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "integration: needs generated/downloaded data or model files (skipped when absent)",
+    "slow: takes more than a few seconds",
+]
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.coverage.run]
+source = ["proofcell"]
+omit = ["src/proofcell/cli.py"]

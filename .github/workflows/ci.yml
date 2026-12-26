@@ -1,0 +1,43 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint-and-unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.15"
+      - uses: astral-sh/setup-uv@v5
+      - name: Install (CPU-only torch wheels)
+        run: uv pip install --system -e ".[ssl,dev]" --extra-index-url https://download.pytorch.org/whl/cpu
+      - name: Ruff (source, tests, notebooks)
+        run: ruff check .
+      - name: Unit tests
+        run: pytest tests/unit -q
+
+  integration:
+    runs-on: ubuntu-latest
+    needs: lint-and-unit
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.15"
+      - uses: astral-sh/setup-uv@v5
+      - run: uv pip install --system -e ".[dev]"
+      - name: OCR models (cached between runs)
+        uses: actions/cache@v4
+        with:
+          path: models/ocr
+          key: ocr-ppocrv4-v1
+      - run: proofcell models download-ocr
+      - name: Synthetic suite (deterministic, seed 42)
+        run: proofcell data generate
+      - name: Integration tests (digital anchors, XLSX cell refs, OCR on a degraded scan)
+        run: pytest tests/integration -q -m integration

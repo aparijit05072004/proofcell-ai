@@ -1,0 +1,90 @@
+{
+  "funsd/dataset.zip": {
+    "url": "https://guillaumejaume.github.io/FUNSD/dataset.zip",
+    "file": "funsd/dataset.zip",
+    "bytes": 16838830,
+    "sha256": "c31735649e4f441bcbb4fd0f379574f7520b42286e80b01d80b445649d54761f",
+    "licence": "research use (see FUNSD site)",
+    "retrieved_at": "2026-12-24T16:40:07+00:00"
+  },
+  "finqa/train.json": {
+    "url": "https://raw.githubusercontent.com/czyssrs/FinQA/main/dataset/train.json",
+    "file": "finqa/train.json",
+    "bytes": 78216616,
+    "sha256": "49f237eb9779b569473b26b08048867d04635a7cc39ad6a7a5664c55bb428db6",
+    "licence": "MIT",
+    "retrieved_at": "2026-12-24T16:40:40+00:00"
+  },
+  "finqa/dev.json": {
+    "url": "https://raw.githubusercontent.com/czyssrs/FinQA/main/dataset/dev.json",
+    "file": "finqa/dev.json",
+    "bytes": 10954658,
+    "sha256": "a847fb7e0d61a3125a1e2909852df6b89f1ee64d2c5ff1bf689e332214deee51",
+    "licence": "MIT",
+    "retrieved_at": "2026-12-24T16:40:44+00:00"
+  },
+  "finqa/test.json": {
+    "url": "https://raw.githubusercontent.com/czyssrs/FinQA/main/dataset/test.json",
+    "file": "finqa/test.json",
+    "bytes": 14395143,
+    "sha256": "831dbfb2e785dbc227f895ce3f24046433467aec67b09db2bd6ac7692a8a30dc",
+    "licence": "MIT",
+    "retrieved_at": "2026-12-24T16:40:50+00:00"
+  },
+  "tatdqa/tatdqa_dataset_train.json": {
+    "url": "https://huggingface.co/datasets/next-tat/TAT-DQA/resolve/main/tatdqa_dataset_train.json",
+    "file": "tatdqa/tatdqa_dataset_train.json",
+    "bytes": 9722633,
+    "sha256": "3025b4ca9c3c87f5ecd2c504371e1ee92929ef1f31d8a3ac38bc3a5376582fab",
+    "licence": "CC BY 4.0",
+    "retrieved_at": "2026-12-24T16:51:15+00:00"
+  },
+  "tatdqa/tatdqa_dataset_dev.json": {
+    "url": "https://huggingface.co/datasets/next-tat/TAT-DQA/resolve/main/tatdqa_dataset_dev.json",
+    "file": "tatdqa/tatdqa_dataset_dev.json",
+    "bytes": 1210555,
+    "sha256": "07395642f317754ed22bd8330525af7c1e15b7189efdf046cd0a257fc3178fcb",
+    "licence": "CC BY 4.0",
+    "retrieved_at": "2026-12-24T16:51:15+00:00"
+  },
+  "tatdqa/tatdqa_dataset_test.json": {
+    "url": "https://huggingface.co/datasets/next-tat/TAT-DQA/resolve/main/tatdqa_dataset_test.json",
+    "file": "tatdqa/tatdqa_dataset_test.json",
+    "bytes": 351652,
+    "sha256": "92e20a746efc203936fa38d76e3f3762df4f7a15b815bb6c247a5a1049d27982",
+    "licence": "CC BY 4.0",
+    "retrieved_at": "2026-12-24T16:51:15+00:00"
+  },
+  "tatdqa/tatdqa_dataset_test_gold.json": {
+    "url": "https://huggingface.co/datasets/next-tat/TAT-DQA/resolve/main/tatdqa_dataset_test_gold.json",
+    "file": "tatdqa/tatdqa_dataset_test_gold.json",
+    "bytes": 1229595,
+    "sha256": "e6758315b839203a72e05f8849ce4d56fc8d6d7c34dc0240352769014807f5da",
+    "licence": "CC BY 4.0",
+    "retrieved_at": "2026-12-24T16:51:15+00:00"
+  },
+  "tatdqa/tatdqa_docs_dev.zip": {
+    "url": "https://huggingface.co/datasets/next-tat/TAT-DQA/resolve/main/tatdqa_docs_dev.zip",
+    "file": "tatdqa/tatdqa_docs_dev.zip",
+    "bytes": 155773433,
+    "sha256": "0e463045f3f89dcfd0e7238480fc931bd5f301883d9a022d4bd54d3f9c3ee080",
+    "licence": "CC BY 4.0",
+    "retrieved_at": "2026-12-24T16:51:16+00:00"
+  },
+  "tatdqa/tatdqa_docs_test.zip": {
+    "url": "https://huggingface.co/datasets/next-tat/TAT-DQA/resolve/main/tatdqa_docs_test.zip",
+    "file": "tatdqa/tatdqa_docs_test.zip",
+    "bytes": 173931848,
+    "sha256": "83c3baf38102fe5b17041efe41ea770912e6afa32eb603fece5337318259ffc8",
+    "licence": "CC BY 4.0",
+    "retrieved_at": "2026-12-24T16:57:05+00:00"
+  },
+  "doclaynet/pages.jsonl": {
+    "url": "https://datasets-server.huggingface.co/rows?dataset=docling-project/DocLayNet-v1.2&config=default",
+    "file": "doclaynet/pages.jsonl",
+    "bytes": 154193,
+    "sha256": "3377a7d48e6b9def58f01ecde334868ea6e4a970e206aba7822c86ef77463738",
+    "licence": "CDLA-Permissive-1.0",
+    "retrieved_at": "2026-12-24T18:07:35+00:00"
+  }
+}

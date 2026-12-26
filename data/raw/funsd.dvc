@@ -1,0 +1,6 @@
+outs:
+- md5: e93a82564c114bbd46c135371146d113.dir
+  size: 44601689
+  nfiles: 399
+  hash: md5
+  path: funsd

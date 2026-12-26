@@ -1,0 +1,108 @@
+{
+  "provenance": {
+    "documents": 35,
+    "passed": 35,
+    "blocks": 995,
+    "blocks_located": 995,
+    "cells": 1227,
+    "cells_located": 1227,
+    "by_category": {
+      "real_pdf_tatdqa": {
+        "sum": 5,
+        "count": 5
+      },
+      "real_scan_funsd": {
+        "sum": 10,
+        "count": 10
+      },
+      "synthetic_pdf": {
+        "sum": 10,
+        "count": 10
+      },
+      "synthetic_scan": {
+        "sum": 5,
+        "count": 5
+      },
+      "xlsx": {
+        "sum": 5,
+        "count": 5
+      }
+    }
+  },
+  "scan_fields": {
+    "header.invoice_no": {
+      "accuracy": 0.995,
+      "n": 200
+    },
+    "header.date": {
+      "accuracy": 0.995,
+      "n": 200
+    },
+    "header.supplier_code": {
+      "accuracy": 0.995,
+      "n": 200
+    },
+    "header.wo_no": {
+      "accuracy": 0.985,
+      "n": 200
+    },
+    "header.mb_no": {
+      "accuracy": 0.985,
+      "n": 200
+    },
+    "totals.subtotal": {
+      "accuracy": 0.995,
+      "n": 200
+    },
+    "totals.total": {
+      "accuracy": 0.955,
+      "n": 200
+    },
+    "lines.n_lines": {
+      "accuracy": 0.99,
+      "n": 200
+    },
+    "lines.item_code": {
+      "accuracy": 0.9955,
+      "n": 441
+    },
+    "lines.qty": {
+      "accuracy": 0.9887,
+      "n": 441
+    },
+    "lines.rate": {
+      "accuracy": 0.9932,
+      "n": 441
+    },
+    "lines.amount": {
+      "accuracy": 0.9932,
+      "n": 441
+    },
+    "totals.tax": {
+      "accuracy": 0.9934,
+      "n": 151
+    },
+    "totals.tax_pct": {
+      "accuracy": 0.9934,
+      "n": 151
+    },
+    "totals.roundoff": {
+      "accuracy": 0.9643,
+      "n": 56
+    }
+  },
+  "scan_field_accuracy_overall": 0.9898,
+  "scan_invoice_fully_correct": 0.895,
+  "decisions": {
+    "cases": 200,
+    "agree": 0.89,
+    "same_status_rate": 0.92,
+    "n_none": 178,
+    "n_same_status": 6,
+    "n_safe_abstain": 16,
+    "n_false_alarm": 0,
+    "n_missed_discrepancy": 0,
+    "n_other": 0,
+    "mean_seconds_per_scan": 6.0
+  }
+}

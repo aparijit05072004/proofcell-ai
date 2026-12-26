@@ -1,0 +1,6 @@
+# Files DVC should not hash when tracking a directory.
+# TAT-DQA PDFs extracted on demand from the zips by `proofcell validate-ingestion`
+data/raw/tatdqa/docs/
+# macOS archive debris inside the FUNSD zip
+__MACOSX/
+.DS_Store

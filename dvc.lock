@@ -1,0 +1,342 @@
+schema: '2.0'
+stages:
+  generate:
+    cmd: proofcell data generate --overwrite
+    deps:
+    - path: src/proofcell/data/synthetic_generator.py
+      hash: md5
+      md5: 90dc4244b974fafb3594bd4910e6be1e
+      size: 24875
+    params:
+      configs/base.yaml:
+        seed: 42
+        synthetic:
+          n_vendors: 100
+          cases_per_vendor: 5
+          split_ratios:
+          - 0.7
+          - 0.15
+          - 0.15
+          scan_fraction: 0.4
+          erp_history_min: 18
+          erp_history_max: 30
+    outs:
+    - path: data/synthetic
+      hash: md5
+      md5: f72e28c65bb51c35ea7fb302666bf830.dir
+      size: 6322569
+      nfiles: 1579
+  scans:
+    cmd: proofcell data scans --overwrite
+    deps:
+    - path: data/synthetic
+      hash: md5
+      md5: f72e28c65bb51c35ea7fb302666bf830.dir
+      size: 6322569
+      nfiles: 1579
+    - path: src/proofcell/data/scans.py
+      hash: md5
+      md5: 2ada7fce956b451459f10d9f8dee4f2a
+      size: 6055
+    params:
+      configs/base.yaml:
+        ingestion.render_dpi: 200
+        synthetic.scan_fraction: 0.4
+    outs:
+    - path: data/derived/scans
+      hash: md5
+      md5: 48b8ec9e7c23efd41b4a54bad8c188e1.dir
+      size: 147500162
+      nfiles: 401
+  eda:
+    cmd: proofcell data eda
+    deps:
+    - path: data/derived/scans
+      hash: md5
+      md5: 48b8ec9e7c23efd41b4a54bad8c188e1.dir
+      size: 147500162
+      nfiles: 401
+    - path: data/raw
+      hash: md5
+      md5: 5ad76218ea93ae66c51504fcfff91f50.dir
+      size: 568429142
+      nfiles: 1015
+    - path: data/synthetic
+      hash: md5
+      md5: f72e28c65bb51c35ea7fb302666bf830.dir
+      size: 6322569
+      nfiles: 1579
+    - path: src/proofcell/data/eda.py
+      hash: md5
+      md5: 8acc7a917b1feb504de008be4e3017ba
+      size: 12737
+    outs:
+    - path: reports/figures/eda_synthetic.png
+      hash: md5
+      md5: 54a6ebea26c9f2d6739e7feb5794f1e3
+      size: 59780
+    - path: reports/metrics/eda.json
+      hash: md5
+      md5: 3237b0b0b2f1e76861c101dc520f5bae
+      size: 11545
+    - path: reports/phase2_eda.md
+      hash: md5
+      md5: 47599b16a13a7b68fc33070076a34b47
+      size: 4559
+  validate_ingestion:
+    cmd: proofcell validate-ingestion
+    deps:
+    - path: data/derived/scans
+      hash: md5
+      md5: 48b8ec9e7c23efd41b4a54bad8c188e1.dir
+      size: 147500162
+      nfiles: 401
+    - path: data/raw/funsd
+      hash: md5
+      md5: e93a82564c114bbd46c135371146d113.dir
+      size: 44601689
+      nfiles: 399
+    - path: data/synthetic
+      hash: md5
+      md5: f72e28c65bb51c35ea7fb302666bf830.dir
+      size: 6322569
+      nfiles: 1579
+    - path: models/ocr
+      hash: md5
+      md5: bbe347de862a18b2d172a5ed4b03039f.dir
+      size: 24599392
+      nfiles: 6
+    - path: src/proofcell/anomaly/rules.py
+      hash: md5
+      md5: e177086b25c3d342920c6f1765d221b6
+      size: 17093
+    - path: src/proofcell/ingestion
+      hash: md5
+      md5: 3fb0cbcf99d58b19bd45122a89e07767.dir
+      size: 278470
+      nfiles: 26
+    params:
+      configs/base.yaml:
+        ingestion:
+          render_dpi: 200
+          ocr_engine: auto
+          ocr_device: CPU
+          ocr_det_model: ch_PP-OCRv4_det_infer.onnx
+          ocr_rec_model: ch_PP-OCRv4_rec_infer.onnx
+          ocr_min_confidence: 0.5
+          native_text_min_chars: 25
+          max_deskew_deg: 10.0
+          invert_dark_bands: false
+    outs:
+    - path: data/processed/phase3_scan_decisions.csv
+      hash: md5
+      md5: c0018dc056bc6efb12e2810efd7b69fa
+      size: 19099
+    - path: reports/metrics/ingestion.json
+      hash: md5
+      md5: 4815c9b2af803a6773837fc76c9a38bb
+      size: 2068
+    - path: reports/phase3_ingestion_validation.md
+      hash: md5
+      md5: 4820f2bece74f3a71e79ca5fcc06f94f
+      size: 4205
+  ssl_train:
+    cmd: proofcell ssl train
+    deps:
+    - path: data/raw/doclaynet
+      hash: md5
+      md5: a27383a11ec5b7f24244ddb22619c705.dir
+      size: 78036856
+      nfiles: 601
+    - path: data/synthetic
+      hash: md5
+      md5: f72e28c65bb51c35ea7fb302666bf830.dir
+      size: 6322569
+      nfiles: 1579
+    - path: src/proofcell/ssl/corruptions.py
+      hash: md5
+      md5: e997c8a1b264f38c4d7e451ed1911c94
+      size: 3330
+    - path: src/proofcell/ssl/dae_model.py
+      hash: md5
+      md5: 152867a9589881c2aa858e7fe2b55a83
+      size: 2761
+    - path: src/proofcell/ssl/dataset.py
+      hash: md5
+      md5: 3c1a9100c683f54ab4dec5da188bf173
+      size: 4754
+    - path: src/proofcell/ssl/losses.py
+      hash: md5
+      md5: ba0f0f5cb3a0de3f4baac37f4ec186ba
+      size: 1908
+    - path: src/proofcell/ssl/train.py
+      hash: md5
+      md5: 57940af4b6de2b9fab24d03c7c109e6b
+      size: 8461
+    params:
+      configs/base.yaml:
+        ssl:
+          profile: cpu_local
+          patch_size: 256
+          latent_dim: 256
+          mask_ratio:
+          - 0.15
+          - 0.25
+          mask_block: 32
+          lambda_l1: 0.7
+          lambda_ssim: 0.3
+          lr: 0.001
+          weight_decay: 0.0001
+          profiles:
+            colab_t4:
+              patch_size: 256
+              batch_size: 32
+              epochs: 30
+              patches_per_epoch: 20000
+              max_minutes: 120
+              patience: 5
+            cpu_local:
+              patch_size: 128
+              batch_size: 16
+              epochs: 12
+              patches_per_epoch: 1600
+              max_minutes: 40
+              patience: 4
+          onnx_file: ssl_dae.onnx
+    outs:
+    - path: models/ssl_dae.pt
+      hash: md5
+      md5: d2da1d3dbd5b2b28ae5fb5a86bcacc3c
+      size: 2097417
+    - path: reports/metrics/ssl_dae_training.json
+      hash: md5
+      md5: 2054f115169855306c6aa2f1097571b9
+      size: 3795
+  ssl_export:
+    cmd: proofcell ssl export
+    deps:
+    - path: models/ssl_dae.pt
+      hash: md5
+      md5: d2da1d3dbd5b2b28ae5fb5a86bcacc3c
+      size: 2097417
+    - path: src/proofcell/ssl/export.py
+      hash: md5
+      md5: 55f5d278a211d1b63bfeb3c54b2f5a55
+      size: 3633
+    outs:
+    - path: models/ssl_dae.json
+      hash: md5
+      md5: 10fb15dc17cf93d7c70df3fd80e86456
+      size: 192
+    - path: models/ssl_dae.onnx
+      hash: md5
+      md5: ff84c2956bbf6338f6f335fdc3234427
+      size: 2198722
+  exp1:
+    cmd: proofcell ssl eval
+    deps:
+    - path: data/derived/scans
+      hash: md5
+      md5: 48b8ec9e7c23efd41b4a54bad8c188e1.dir
+      size: 147500162
+      nfiles: 401
+    - path: data/raw/funsd
+      hash: md5
+      md5: e93a82564c114bbd46c135371146d113.dir
+      size: 44601689
+      nfiles: 399
+    - path: models/ocr
+      hash: md5
+      md5: bbe347de862a18b2d172a5ed4b03039f.dir
+      size: 24599392
+      nfiles: 6
+    - path: models/ssl_dae.onnx
+      hash: md5
+      md5: ff84c2956bbf6338f6f335fdc3234427
+      size: 2198722
+    - path: src/proofcell/ssl/evaluate.py
+      hash: md5
+      md5: cc0d457b331f8d081a9d59204847a2fb
+      size: 23816
+    - path: src/proofcell/ssl/inference.py
+      hash: md5
+      md5: c3cd83c888b67cec5018ba71baeffccf
+      size: 3724
+    outs:
+    - path: reports/metrics/exp1_ocr.json
+      hash: md5
+      md5: 07e6635512244ad8f044008c6dff339a
+      size: 5313
+    - path: reports/phase4_ssl_dae_report.md
+      hash: md5
+      md5: 0c5e70fa5ae6ba7309168cc7cee8d7b5
+      size: 4972
+  anomaly:
+    cmd: proofcell anomaly train --rebuild
+    deps:
+    - path: data/synthetic
+      hash: md5
+      md5: f72e28c65bb51c35ea7fb302666bf830.dir
+      size: 6322569
+      nfiles: 1579
+    - path: src/proofcell/anomaly
+      hash: md5
+      md5: 4d21152bef1a91aa67f66056b2cc9fc2.dir
+      size: 138652
+      nfiles: 16
+    - path: src/proofcell/ingestion
+      hash: md5
+      md5: 3fb0cbcf99d58b19bd45122a89e07767.dir
+      size: 278470
+      nfiles: 26
+    params:
+      configs/base.yaml:
+        anomaly:
+          amount_tolerance_inr: 1.0
+          quantity_tolerance: 0.01
+          approval_limits_inr:
+          - 500000
+          - 1000000
+          - 2500000
+          near_threshold_band:
+          - 0.95
+          - 0.999
+          iforest:
+            n_estimators: 300
+            max_samples: auto
+          xgboost:
+            n_estimators: 400
+            max_depth: 3
+            learning_rate: 0.05
+            subsample: 0.8
+            colsample_bytree: 0.8
+            min_child_weight: 2
+            early_stopping_rounds: 40
+          bootstrap_resamples: 2000
+    outs:
+    - path: data/processed/anomaly_scores.csv
+      hash: md5
+      md5: cbd569519d4ab90387462321d1c17716
+      size: 182549
+    - path: data/processed/features.csv
+      hash: md5
+      md5: a2ca58acfb95e8776b6799c16328d2a0
+      size: 141692
+    - path: data/processed/findings
+      hash: md5
+      md5: b3da50108efbe26a4488b21bb7d5a14c.dir
+      size: 1213779
+      nfiles: 500
+    - path: models/anomaly
+      hash: md5
+      md5: cb628a49544178b438a8351faf3c89eb.dir
+      size: 4409958
+      nfiles: 3
+    - path: reports/metrics/anomaly.json
+      hash: md5
+      md5: ea8d6eb516f97d25b812f9b40e7fb126
+      size: 15180
+    - path: reports/phase5_anomaly_report.md
+      hash: md5
+      md5: 71a8b7bd03a75ed29a36e439217b230a
+      size: 2810

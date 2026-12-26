@@ -1,0 +1,8 @@
+{
+  "onnx": "models/ssl_dae.onnx",
+  "bytes": 2198722,
+  "tile": 512,
+  "exporter": "dynamo",
+  "max_abs_diff_recon": 1.6689300537109375e-06,
+  "max_abs_diff_z": 2.384185791015625e-07
+}
