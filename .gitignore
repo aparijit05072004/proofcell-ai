@@ -25,7 +25,8 @@ logs/
 # per-folder .gitignore entries for the files it tracks. Scratch outputs:
 data/interim/
 data/processed/canonical/
-data/chroma_db/
+data/vector_db/
+models/rag/
 data/raw/tatdqa/docs/
 data/processed/invoice_ledger.json
 *.partial
