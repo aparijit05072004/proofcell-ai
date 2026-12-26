@@ -29,6 +29,7 @@ CAUSES = {
     "OUTDATED_VERSION": "A later rate revision may replace the cited rate.",
     "ARITHMETIC_ERROR": "A figure is neither in the evidence nor the result of a checked calculation.",
     "NEEDLESS_CALCULATION": "The answer gives a computed figure, but the question asks for one that is printed.",
+    "WRONG_OPERATION": "The figure was calculated correctly, but with an operation that does not fit the question.",
     "UNSUPPORTED_CLAIM": "The cited passage does not support the wording of the claim.",
 }
 
@@ -108,6 +109,8 @@ def diagnose(claims: list[Claim], hits: list[Hit], evidence_found: bool, page_te
         return "OCR_NOISE"
     if any(c.needless_calc for c in claims):
         return "NEEDLESS_CALCULATION"
+    if any(c.wanted_operation for c in claims):
+        return "WRONG_OPERATION"
     bad = [b for c in claims for b in c.bad_numbers]
     if bad:
         on_page = {v for _, v in numbers_in(page_text)}
@@ -138,6 +141,10 @@ def replay_plan(cause: str, question: str, claims: list[Claim], filters: dict, e
         plan["feedback"] = (f"The figures {bad} are not in the evidence. Copy operands from the evidence and put every computed "
                             "figure into \"calculations\", then refer to it as #0." if bad else
                             "You referred to #0 without a valid calculation. Add the calculation, or copy the printed figure.")
+    elif cause == "WRONG_OPERATION":
+        want = next((c.wanted_operation for c in claims if c.wanted_operation), "")
+        order = " with the later value first" if want in ("subtract", "percent_change") else ""
+        plan["feedback"] = f'The question asks for the result of the operation "{want}". Use it in "calculations"{order}.'
     elif cause == "NEEDLESS_CALCULATION":
         plan["feedback"] = ("The figure asked for is printed in the evidence. Leave \"calculations\" empty and copy the figure from "
                             "the column that the question names.")

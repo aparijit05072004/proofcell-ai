@@ -145,6 +145,21 @@ def test_a_computed_figure_needs_a_question_that_asks_for_one():
     assert check("The rate rose by 160.", "What is the change in the rate of excavation?").numbers_ok
 
 
+@pytest.mark.parametrize(("question", "operation", "fits"), [
+    ("What is the average investment income for 2018 and 2019?", "add", False),
+    ("What is the average investment income for 2018 and 2019?", "average", True),
+    ("What was the percentage change in payables?", "subtract", False), ("What was the change in payables?", "percent_change", False),
+    ("What was the change in the average price?", "subtract", True), ("What was the total of both years?", "subtract", True)])
+def test_the_operation_must_fit_the_question(question, operation, fits):
+    calcs, _ = run_calculations([CalcCall(operation=operation, operands=["196.9", "184.6"])])
+    c = verify_claims([(f"The figure is {calcs[0].display}.", [0])], [chunk_for(TABLE)], calcs, question, agree)[0]
+    assert c.numbers_ok is fits
+    if not fits:
+        hits = [Hit(chunk_for(TABLE), 1.0)]
+        assert diagnose([c], hits, True, TABLE) == "WRONG_OPERATION"
+        assert f'"{c.wanted_operation}"' in replay_plan("WRONG_OPERATION", question, [c], {}, 1)["feedback"]
+
+
 @pytest.mark.parametrize(("query", "audit"), [
     ("Audit this case", True), ("Is the claimed amount supported?", True), ("Can we pay this invoice?", True),
     ("What is the difference between the claimed and the supported amount?", True), ("What discrepancies are there?", True),

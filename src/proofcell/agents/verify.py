@@ -2,7 +2,7 @@
 
 Every factual sentence of a draft becomes a claim and gets two independent checks:
   * numbers  - each figure must stand in a cited passage, or be the result of a Decimal calculation whose
-               own operands stand in a cited passage and that the question asks for (binary);
+               own operands stand in a cited passage and whose operation fits the question (binary);
   * language - a DeBERTa NLI model gives P(entailment) of the claim against the cited passages.
 """
 
@@ -34,6 +34,12 @@ _ASKS_CALC = re.compile(
     r"count|number of|more|less|higher|lower|greater|larger|smaller|gap|remain\w*|net|exclud\w*|deduct\w*|minus|plus|added|adding|"
     r"subtract\w*|divid\w*|multipl\w*|per|over|between|compared|highest|lowest|largest|smallest|maximum|minimum|calculat\w*|"
     r"comput\w*|overcharg\w*|overbill\w*|shortfall|balance)\b", re.I)
+# Which last operation fits the wording. Checked against the gold derivations of TAT-DQA train and dev, see
+# `proofcell.eval.operation_rule`. An unusual wording allows everything.
+_AVERAGE = re.compile(r"\b(average|mean)\b", re.I)
+_CHANGE = re.compile(r"\b(change|difference|increase|decrease)\b", re.I)
+_PERCENT = re.compile(r"\b(percent\w*|proportion|ratio|share)\b|%", re.I)
+_RATIOS = {"percent_change", "percent_of_total", "percent", "divide", "multiply"}
 CONSTANTS = {Decimal(1), Decimal(100)}  # allowed in a formula without evidence
 
 
@@ -47,6 +53,7 @@ class Claim:
     contradiction: float = 0.0
     citation_ok: bool = True
     needless_calc: bool = False  # a computed figure answers a question that asked for a printed one
+    wanted_operation: str = ""  # set if the figure comes from an operation that does not fit the question
 
     def to_dict(self) -> dict:
         return {**self.__dict__, "entailment": round(self.entailment, 4), "contradiction": round(self.contradiction, 4)}
@@ -93,6 +100,36 @@ def check_numbers(text: str, passages: list[str], calcs: list[CalcResult], quest
             continue
         bad.append(raw)
     return bad
+
+
+def asks_for_calculation(question: str) -> bool:
+    return bool(_ASKS_CALC.search(question))
+
+
+def expected_operations(question: str) -> tuple[str, set[str]] | None:
+    """(what the question asks for, operations that can deliver it), or None if the wording does not decide it."""
+    average, change, percent = (bool(p.search(question)) for p in (_AVERAGE, _CHANGE, _PERCENT))
+    if change and percent:
+        return None if average else ("percent_change", _RATIOS)
+    if change:
+        return "subtract", {"subtract", "average", "divide"} if average else {"subtract"}
+    if average:
+        return None if percent else ("average", {"average", "divide"})
+    return ("percent_of_total", _RATIOS) if percent else None
+
+
+def misfit(text: str, passages: list[str], calcs: list[CalcResult], question: str) -> tuple[str, list[str]]:
+    """Computed figures whose operation does not fit the question, e.g. a sum where an average is asked for."""
+    want = expected_operations(question)
+    if want is None:
+        return "", []
+    computed_only = set(check_numbers(text, passages, [], question))
+    wrong = []
+    for raw, value in numbers_in(text):
+        sources = [c.operation for c in calcs if _close(value, abs(Decimal(c.result)))]
+        if raw in computed_only and sources and not want[1] & set(sources):
+            wrong.append(raw)
+    return (want[0], wrong) if wrong else ("", [])
 
 
 class NLI:
@@ -142,9 +179,11 @@ def verify_claims(claims: list[tuple[str, list[int]]], evidence: list[Chunk], ca
         c = Claim(text, valid, citation_ok=bool(valid) and len(valid) == len(set(cited)))
         passages = [evidence[i].index_text for i in valid]
         c.bad_numbers = check_numbers(text, passages, calcs, question)
-        if not c.bad_numbers and question and not _ASKS_CALC.search(question):
+        if not c.bad_numbers and question and not asks_for_calculation(question):
             c.bad_numbers = check_numbers(text, passages, [], question)  # without calculations: printed figures only
             c.needless_calc = bool(c.bad_numbers)
+        elif not c.bad_numbers and question:
+            c.wanted_operation, c.bad_numbers = misfit(text, passages, calcs, question)
         c.numbers_ok = not c.bad_numbers
         # state calculation results as premises: NLI judges wording, arithmetic is settled above
         facts = " ".join(f"The {k.operation.replace('_', ' ')} of {', '.join(k.operands)} is {k.display}." for k in calcs)

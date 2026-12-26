@@ -64,7 +64,7 @@ jobs:
         run: |
           case "$GITHUB_JOB" in
             calibrate) proofcell replay calibrate ;;
-            answer)    proofcell replay eval --shard "$SHARD/4"
+            answer)    proofcell replay eval --shard "$SHARD/8"
                        mv data/interim/replay/test.jsonl "data/interim/replay/test-$SHARD.jsonl" ;;
             report)    cat data/interim/replay/test-?.jsonl > data/interim/replay/test.jsonl
                        proofcell replay eval ;;
@@ -88,7 +88,7 @@ jobs:
     timeout-minutes: 330
     strategy:
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps: *setup
 
   report:

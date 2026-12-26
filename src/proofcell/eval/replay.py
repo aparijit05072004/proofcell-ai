@@ -47,7 +47,7 @@ from proofcell.rag.retriever import HybridIndex
 log = get_logger("eval.replay")
 ARMS = {"single": "Single LLM, free text (baseline)", "math": "+ structured output and Decimal math",
         "replay": "**+ verification and RAG Replay (proposed)**"}
-SIZES = {"dev": (60, 30, 20), "test": (60, 30, 30)}  # TAT-DQA answerable, TAT-DQA unanswerable, synthetic (half and half)
+SIZES = {"dev": (120, 60, 20), "test": (120, 60, 30)}  # TAT-DQA answerable, TAT-DQA unanswerable, synthetic (half and half)
 WRONG_ANSWER_COST = 2.0  # one wrong figure costs as much as two correct ones earn: answer only above cost / (1 + cost)
 REFUSAL = re.compile(r"\b(cannot|can't|unable|insufficient|no (information|evidence|data|mention|specific)|unknown|"
                      r"(not|n't) (\w+ ){0,3}(stated|provid\w*|available|found|mention\w*|specif\w*|contain\w*|includ\w*|given|"

@@ -60,7 +60,7 @@ flowchart LR
 - **Case audits use no language model.** Free questions do, and their claims are checked one by one
   ([ADR-0010](docs/adr/0010-rules-decide-models-explain.md)).
 - **RAG Replay repairs the cause, not the symptom.** It tells missing evidence, a passage that is too narrow, scan noise, an
-  outdated rate, wrong arithmetic and unsupported wording apart, and retries accordingly.
+  outdated rate, wrong arithmetic, the wrong operation and unsupported wording apart, and retries accordingly.
 - **The reviewer cannot be the requester,** and every step is written to a hash-chained log.
 
 | Ask about a document | See why an answer was tried twice |
