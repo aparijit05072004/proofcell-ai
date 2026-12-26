@@ -67,7 +67,7 @@ inherited from the case (train 135, val 31, test 34).
 | cross-encoder/nli-deberta-v3-small | claim verification | Apache-2.0 |
 | Qwen2.5 1.5B Instruct | local answer drafts through Ollama | Apache-2.0 |
 
-Text models are pinned to a revision and every download is checked by SHA-256. Check the licence at the source before redistributing.
+Every model file is checked against a fixed SHA-256 when it is downloaded. Check the licence at the source before redistributing.
 
 Credit: Pfitzmann et al. (DocLayNet), Jaume et al. (FUNSD), Zhu et al. (TAT-DQA), Chen et al. (FinQA).
 

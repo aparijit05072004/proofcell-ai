@@ -192,10 +192,22 @@ def fetch_text_models(models_dir: Path) -> None:
             _record(models_dir / "rag" / "sources.json", f"{name}/{local}", base + remote, path, licence)
 
 
+OCR_SHA256 = {
+    "ch_PP-OCRv4_det_infer.onnx": "d2a7720d45a54257208b1e13e36a8479894cb74155a5efe29462512d42f49da9",
+    "ch_PP-OCRv4_rec_infer.onnx": "48fc40f24f6d2a207a2b1091d3437eb3cc3eb6b676dc3ef9c37384005483683b",
+    "en_PP-OCRv3_rec_infer.onnx": "ef7abd8bd3629ae57ea2c28b425c1bd258a871b93fd2fe7c433946ade9b5d9ea",
+    "ppocr_keys_v1.txt": "28b2362ad4ab2dc38769aa72feb535e3a9ddb3fd2a7585a05920e6393b1dc7f7",
+    "en_dict.txt": "5662df9d2d03f0e8ca0d3b0649d6acbab904b6a14b3d3521463c71c37c668ce3"}
+
+
 def fetch_ocr_models(models_dir: Path) -> None:
+    """The two readers. They read money, so a file that differs from the evaluated one is refused."""
     from proofcell.ingestion.ocr import OCR_MODEL_URLS
 
     out = models_dir / "ocr"
     for name, url in OCR_MODEL_URLS.items():
         path = download(url, out / name)
+        if sha256(path) != OCR_SHA256[name]:
+            path.unlink()
+            raise ConnectionError(f"{name}: checksum mismatch (incomplete or changed download); run the command again")
         _record(out / "sources.json", name, url, path, LICENCES["ocr_models"])
