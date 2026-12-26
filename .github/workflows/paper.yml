@@ -1,0 +1,32 @@
+# Checks that every number in the paper has a measurement behind it, then builds the PDF.
+name: paper
+
+on:
+  push:
+    branches: [main]
+    paths: ["docs/paper/**", "reports/metrics/**", "src/proofcell/eval/paper_numbers.py", ".github/workflows/paper.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pdf:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.15"
+      - run: pip install -q pydantic pydantic-settings pyyaml loguru python-dotenv && PYTHONPATH=src python -m proofcell.eval.paper_numbers
+      - name: The committed numbers are the measured ones
+        run: git diff --exit-code docs/paper/numbers.tex
+      - name: Build
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends latexmk texlive-latex-extra texlive-publishers texlive-fonts-recommended texlive-pictures cm-super
+          cd docs/paper && latexmk -pdf -interaction=nonstopmode -halt-on-error proofcell_ai.tex
+      - uses: actions/upload-artifact@v4
+        with:
+          name: proofcell-ai-paper
+          path: docs/paper/proofcell_ai.pdf

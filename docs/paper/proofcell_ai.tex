@@ -1,0 +1,148 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,booktabs,tikz,url,microtype}
+\usepackage[hidelinks]{hyperref}
+\usetikzlibrary{positioning}
+\input{numbers.tex}
+\begin{document}
+\title{ProofCell AI: Self-Supervised Document Denoising and Trace-Driven RAG Replay for Verifiable Financial Auditing}
+\author{\IEEEauthorblockN{Aparijit Chakraborty}
+\IEEEauthorblockA{\url{https://github.com/aparijit05072004/proofcell-ai}}}
+\maketitle
+\begin{abstract}
+Auditing a construction invoice means comparing it with a work order and a measurement book, and proving every objection. Language models read such documents well but invent figures, calculate unreliably and can be steered by the text they read. We present ProofCell AI, an auditing system in which rules decide, models explain and people approve. Every value carries a page region or a cell address. Uncertain scan readings lead to abstention. A self-supervised denoising autoencoder, hybrid retrieval, an anomaly model and a verification loop called RAG Replay extend the rules. On \raw{ingest.decisions.cases} degraded scans the audit raised no false alarm and missed no discrepancy, abstaining in \raw{ingest.decisions.n_safe_abstain} cases. Denoising improved the reading of figures but not the character error rate, so our first hypothesis failed. Hybrid retrieval beat a dense baseline on \raw{exp2.questions} questions, although BM25 alone was better still. A learned detector raised F1 from \dec{exp3.splits.test.methods.rules.f1} to \dec{exp3.splits.test.methods.rules+xgboost.f1} on unseen synthetic vendors. The evaluation of RAG Replay is in progress. Code, data generator and all measurements are public.
+\end{abstract}
+\begin{IEEEkeywords}
+document understanding, retrieval-augmented generation, claim verification, abstention, financial auditing, self-supervised learning
+\end{IEEEkeywords}
+
+\section{Introduction}
+Public works and construction payments rest on a three-way match. The work order fixes the rates, the measurement book records what was built, and the invoice claims an amount. The match is simple arithmetic, but the evidence is scattered over PDF files, spreadsheets and photographed paper, and an accusation of overbilling has to be backed by the exact place each figure came from.
+
+Large language models read such documents fluently, yet three properties make them unsafe as auditors. They state figures that no document contains, they do arithmetic unreliably, and they can be steered by instructions hidden in the documents they read \cite{greshake2023injection}. ProofCell AI is built around the opposite division of labour: \emph{rules decide, models explain, people approve}. It makes four contributions.
+\begin{enumerate}
+\item An ingestion pipeline in which every value carries a page box or a cell address, with an \emph{evidence-integrity gate} that turns uncertain scan readings into abstentions instead of accusations.
+\item A small self-supervised denoising masked autoencoder (SSL-DAE) for document scans, trained without labels on a laptop CPU.
+\item \emph{RAG Replay}, a verification loop that checks claims with natural language inference and exact decimal arithmetic, scores the retrieval trace, calibrates a confidence, diagnoses the cause of a failure and retries with a matching fix, or abstains.
+\item An evaluation with acceptance rules fixed in advance, reported whether or not the hypotheses hold.
+\end{enumerate}
+
+\section{Related Work}
+\textbf{Self-supervised document images.} Denoising \cite{vincent2008dae} and masked \cite{he2022mae} autoencoders learn structure without labels. We combine both objectives in a convolutional network small enough for CPU training and ask whether the reconstruction helps a fixed OCR engine \cite{liao2020db}.
+
+\textbf{Retrieval-augmented generation.} RAG \cite{lewis2020rag} grounds answers in passages. Self-RAG \cite{asai2024selfrag} trains a model to critique itself, and CRAG \cite{yan2024crag} grades retrieved passages and falls back to other sources. RAG Replay needs no training of the generator. It verifies the finished claims with external checks and maps the \emph{diagnosed cause} to one specific repair. For retrieval we fuse BM25 \cite{robertson2009bm25} and dense embeddings \cite{xiao2023bge} by reciprocal rank \cite{cormack2009rrf}.
+
+\textbf{Financial question answering.} TAT-DQA \cite{zhu2022tatdqa} asks for discrete reasoning over tables and text in real annual reports. We use it for retrieval and for numeric answers.
+
+\textbf{Anomaly detection.} Isolation Forest \cite{liu2008iforest} and gradient boosting \cite{chen2016xgboost} are standard for tabular fraud signals. SHAP \cite{lundberg2017shap} attributes a score to its features.
+
+\section{System}
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[node distance=3.2mm, every node/.style={draw, rounded corners=2pt, font=\scriptsize, align=center, inner sep=3pt, minimum width=60mm}]
+\node (a) {PDF, XLSX, scan (optional SSL-DAE)};
+\node (b) [below=of a] {canonical document: value + box or cell};
+\node (c) [below=of b, minimum width=28mm, xshift=-16mm] {integrity gate,\\three-way rules};
+\node (d) [below=of b, minimum width=28mm, xshift=16mm] {hybrid retrieval,\\LLM draft, Decimal};
+\node (e) [below=of c, minimum width=28mm] {anomaly model,\\SHAP};
+\node (f) [below=of d, minimum width=28mm] {RAG Replay\\(verify, diagnose, retry)};
+\node (g) [below=of e, xshift=16mm] {answer with evidence, or abstention};
+\node (h) [below=of g] {human decision, append-only log};
+\draw[->] (a)--(b); \draw[->] (b)--(c); \draw[->] (b)--(d); \draw[->] (c)--(e); \draw[->] (d)--(f); \draw[->] (e)--(g); \draw[->] (f)--(g); \draw[->] (g)--(h);
+\draw[->] (f.north east) to[out=30,in=-30,looseness=1.6] (d.south east);
+\end{tikzpicture}
+\caption{ProofCell AI. Case audits follow the left branch and involve no language model. Free questions follow the right branch.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Ingestion with provenance}
+Files are typed by content, hashed, and converted into one canonical schema that rejects a value without a location. Scans are deskewed with an invertible transform, so boxes refer to the untouched original. PP-OCRv4 reads each line, and a second, independently trained recogniser reads every line that contains a digit. A failed check is asserted only if the two readings agree on every value involved, the row is arithmetically consistent and no line item is missing. Otherwise the case abstains and names the figure to look at.
+
+\subsection{SSL-DAE}
+Clean page patches are corrupted with blur, noise, shading and JPEG artefacts, and 15--25\% of the area is masked. A U-shaped convolutional network with \raw{ssl.params.parameters} parameters reconstructs the clean patch under the loss $0.7\,L_1 + 0.3\,(1-\mathrm{SSIM})$. Training took \raw{ssl.minutes} minutes on a two-core CPU.
+
+\subsection{Rules and anomaly model}
+Quantities, rates, amounts, tax and duplicates are compared with decimal arithmetic, and each comparison keeps its operands and their locations. Behavioural anomalies, such as a rate far above a vendor's own history, are consistent on paper. XGBoost scores 19 features for them. Its output is advisory and never overrides a rule.
+
+\subsection{Retrieval and drafting}
+Chunks follow the document structure: a table is never cut inside a row, and its header is repeated. The top 20 results of BM25 and of a dense index are fused by reciprocal rank with $k=60$, and an optional cross-encoder reorders the best 15. The language model returns quotes, citations and \emph{proposed operations}. A sandbox with a fixed list of decimal operations computes them, and the results replace placeholders in the answer.
+
+\subsection{RAG Replay}
+Each sentence of a draft is a claim. It gets an entailment probability $P_\mathrm{NLI}$ from a DeBERTa model \cite{he2023debertav3} against its cited passages. A binary score $V_\mathrm{num}$ is one only if each figure stands in a cited passage or is the result of a calculation whose operands do and which the question asks for. An autoencoder trained on successful retrievals scores how normal the trace looks ($S_\mathrm{trace}$: similarities, gaps, agreement of the two rankers). The confidence is
+\begin{equation}
+C=\sigma\!\left(\frac{w_1\overline{P_\mathrm{NLI}}+w_2V_\mathrm{num}+w_3S_\mathrm{trace}+b}{T}\right),\quad w_i\ge 0,
+\end{equation}
+with weights and temperature \cite{guo2017calibration} fitted on development data. An answer is released at $C\ge 0.8$. Below that, a rule names the cause (missing evidence, passage too narrow, scan noise, outdated version, arithmetic, a calculation nobody asked for, unsupported wording), and the next attempt applies the matching repair. After two replays an answer is released at $C\ge 2/3$, the break-even point if a wrong figure costs twice what a correct one earns. Otherwise the system abstains. A figure without a source is never released, whatever $C$ says.
+
+\subsection{Trust boundary}
+Document text is wrapped in tags that cannot be forged from inside and is never treated as instruction. No language model output can set an amount, a classification or an approval. Every result waits for a reviewer other than the person who requested it, and each step is written to a hash-chained log.
+
+\section{Experimental Setup}
+\textbf{Synthetic audit suite.} 500 fictional cases of 100 vendors, half of them anomalous, in 11 scenarios, split by vendor 70/15/15. 200 invoices also exist as degraded scans.
+\textbf{Public data.} DocLayNet \cite{pfitzmann2022doclaynet} pages for self-supervised training, FUNSD \cite{jaume2019funsd} test forms for real scan noise, and TAT-DQA \cite{zhu2022tatdqa}.
+\textbf{Protocol.} Thresholds, weights and defaults come from training, validation or dev data. Test splits are used for final numbers only. Confidence intervals are 95\% bootstrap intervals that resample whole vendors or reports (single pages in EXP-1), because items from one source are correlated. Acceptance rules were written down before each test run.
+\textbf{Hardware.} No GPU was used at any point. Training and EXP-1 to EXP-3 ran on a laptop with a two-core i3 CPU and 8\,GB of memory. The language model runs of EXP-4 used the same code on free four-core cloud runners.
+
+\section{Results}
+\subsection{Evidence integrity on scans}
+All \raw{ingest.provenance.passed} documents of the provenance check passed, with every text block and table cell located. On \raw{ingest.decisions.cases} degraded scans the parser read \pct{ingest.scan_field_accuracy_overall}\% of the fields correctly. The audit reached the same decision as on the digital original in \pct{ingest.decisions.agree}\% of the cases and abstained in \raw{ingest.decisions.n_safe_abstain}. There were \raw{ingest.decisions.n_false_alarm} false alarms and \raw{ingest.decisions.n_missed_discrepancy} missed discrepancies: reading errors cost coverage, not correctness.
+
+\subsection{EXP-1: does denoising help OCR?}
+\begin{table}[t]
+\caption{EXP-1. OCR after three kinds of pre-processing}
+\label{tab:exp1}\centering
+\begin{tabular}{@{}lccc@{}}\toprule
+& None & Threshold & SSL-DAE\\\midrule
+Character error rate & \dec{exp1.synthetic_test.none.cer} & \dec{exp1.synthetic_test.threshold.cer} & \textbf{\dec{exp1.synthetic_test.ssl_dae.cer}}\\
+Numeric recall (\%) & \pct{exp1.synthetic_test.none.numeric_recall} & \pct{exp1.synthetic_test.threshold.numeric_recall} & \textbf{\pct{exp1.synthetic_test.ssl_dae.numeric_recall}}\\
+Field accuracy (\%) & \textbf{\pct{exp1.synthetic_test.none.field_accuracy}} & \pct{exp1.synthetic_test.threshold.field_accuracy} & \pct{exp1.synthetic_test.ssl_dae.field_accuracy}\\
+Same decision (\%) & \pct{exp1.synthetic_test.none.decision_agreement} & \pct{exp1.synthetic_test.threshold.decision_agreement} & \textbf{\pct{exp1.synthetic_test.ssl_dae.decision_agreement}}\\
+FUNSD word F1 & \textbf{\dec{exp1.funsd_test.none.word_f1}} & \dec{exp1.funsd_test.threshold.word_f1} & \dec{exp1.funsd_test.ssl_dae.word_f1}\\\bottomrule
+\end{tabular}
+\end{table}
+On held-out patches, pre-training raised PSNR from \dec{ssl.best_val.psnr_input} to \dec{ssl.best_val.psnr}\,dB and SSIM from \dec{ssl.best_val.ssim_input} to \dec{ssl.best_val.ssim}. Table~\ref{tab:exp1} shows the effect on OCR (\raw{exp1.synthetic_test.none.pages} scans of test vendors and \raw{exp1.funsd_test.none.pages} real forms). Against thresholding, SSL-DAE raises numeric recall by \pct{exp1.comparisons.ssl_dae_vs_threshold.synthetic_numeric_recall.delta} points [\pct{exp1.comparisons.ssl_dae_vs_threshold.synthetic_numeric_recall.ci_low}, \pct{exp1.comparisons.ssl_dae_vs_threshold.synthetic_numeric_recall.ci_high}]. The character error rate, the metric named in H1, does not differ reliably (\dec{exp1.comparisons.ssl_dae_vs_threshold.synthetic_cer.delta} [\dec{exp1.comparisons.ssl_dae_vs_threshold.synthetic_cer.ci_low}, \dec{exp1.comparisons.ssl_dae_vs_threshold.synthetic_cer.ci_high}]), so \textbf{H1 is not supported}. Two observations matter more in practice. Thresholding hurts a modern OCR engine badly, so it is a weak baseline. And against no enhancement at all, SSL-DAE helps with figures (\pct{exp1.comparisons.ssl_dae_vs_none.synthetic_numeric_recall.delta} points) on the kind of noise it was trained on, but not on real forms. It is therefore off by default.
+
+\subsection{EXP-2: does hybrid retrieval help?}
+\begin{table}[t]
+\caption{EXP-2. Retrieval over all TAT-DQA test reports}
+\label{tab:exp2}\centering
+\begin{tabular}{@{}lcccr@{}}\toprule
+& R@5 & MRR & NDCG@5 & ms\\\midrule
+Fixed chunks, dense & \dec{exp2.corpus.summary.fixed_dense.recall@5} & \dec{exp2.corpus.summary.fixed_dense.mrr} & \dec{exp2.corpus.summary.fixed_dense.ndcg@5} & \raw{exp2.corpus.summary.fixed_dense.median_ms}\\
+Structure, dense & \dec{exp2.corpus.summary.structure_dense.recall@5} & \dec{exp2.corpus.summary.structure_dense.mrr} & \dec{exp2.corpus.summary.structure_dense.ndcg@5} & \raw{exp2.corpus.summary.structure_dense.median_ms}\\
+Structure, BM25 & \textbf{\dec{exp2.corpus.summary.structure_bm25.recall@5}} & \textbf{\dec{exp2.corpus.summary.structure_bm25.mrr}} & \textbf{\dec{exp2.corpus.summary.structure_bm25.ndcg@5}} & \raw{exp2.corpus.summary.structure_bm25.median_ms}\\
+Structure, RRF & \dec{exp2.corpus.summary.structure_rrf.recall@5} & \dec{exp2.corpus.summary.structure_rrf.mrr} & \dec{exp2.corpus.summary.structure_rrf.ndcg@5} & \raw{exp2.corpus.summary.structure_rrf.median_ms}\\
+\quad + reranker & \dec{exp2.corpus.summary.structure_rrf_rerank.recall@5} & \dec{exp2.corpus.summary.structure_rrf_rerank.mrr} & \dec{exp2.corpus.summary.structure_rrf_rerank.ndcg@5} & \raw{exp2.corpus.summary.structure_rrf_rerank.median_ms}\\\bottomrule
+\end{tabular}
+\end{table}
+Over \raw{exp2.questions} questions (Table~\ref{tab:exp2}), the proposed pipeline beats fixed-size dense retrieval by \dec{exp2.corpus.proposed_minus_baseline.recall@5.mean} in Recall@5 \ci{exp2.corpus.proposed_minus_baseline.recall@5.ci95} and by \dec{exp2.corpus.proposed_minus_baseline.mrr.mean} in MRR \ci{exp2.corpus.proposed_minus_baseline.mrr.ci95}. \textbf{H2 is supported}, though for recall only narrowly, and the ablation does not credit the parts we expected. BM25 alone is the best condition: annual reports share their wording, and names, years and line items tell them apart. The cross-encoder adds nothing measurable to fusion (Recall@5 \ci{exp2.corpus.rerank_minus_rrf.recall@5.ci95}) at about two hundred times the latency, so the system ships without it. If the report is already known, plain fixed chunks are better (Recall@5 \dec{exp2.document.summary.fixed_dense.recall@5} against \dec{exp2.document.summary.structure_rrf_rerank.recall@5}), because five large windows cover most of a short report. We still ship fusion rather than BM25 alone: in our own audit documents a question can share no word with its evidence. An invoice that says ``line total'' gives BM25 nothing to match when the auditor asks for the ``claimed amount''. We did not measure how often this happens.
+
+\subsection{EXP-3: can a model find what rules cannot?}
+\begin{table}[t]
+\caption{EXP-3. Detection on \raw{exp3.splits.test.n} cases of unseen vendors}
+\label{tab:exp3}\centering
+\begin{tabular}{@{}lccccc@{}}\toprule
+& Prec. & Recall & F1 & PR-AUC & FPR\\\midrule
+Rules & \dec{exp3.splits.test.methods.rules.precision} & \dec{exp3.splits.test.methods.rules.recall} & \dec{exp3.splits.test.methods.rules.f1} & \dec{exp3.splits.test.methods.rules.pr_auc} & \dec{exp3.splits.test.methods.rules.fpr}\\
+Isolation Forest & \dec{exp3.splits.test.methods.iforest.precision} & \dec{exp3.splits.test.methods.iforest.recall} & \dec{exp3.splits.test.methods.iforest.f1} & \dec{exp3.splits.test.methods.iforest.pr_auc} & \dec{exp3.splits.test.methods.iforest.fpr}\\
+XGBoost & \dec{exp3.splits.test.methods.xgboost.precision} & \dec{exp3.splits.test.methods.xgboost.recall} & \dec{exp3.splits.test.methods.xgboost.f1} & \dec{exp3.splits.test.methods.xgboost.pr_auc} & \dec{exp3.splits.test.methods.xgboost.fpr}\\
+Rules + XGBoost & \dec{exp3.splits.test.methods.rules+xgboost.precision} & \dec{exp3.splits.test.methods.rules+xgboost.recall} & \dec{exp3.splits.test.methods.rules+xgboost.f1} & \textbf{\dec{exp3.splits.test.methods.rules+xgboost.pr_auc}} & \dec{exp3.splits.test.methods.rules+xgboost.fpr}\\\bottomrule
+\end{tabular}
+\end{table}
+Rules never raise a false alarm but miss every anomaly that is consistent on paper (Table~\ref{tab:exp3}). Adding XGBoost raises F1 by \dec{exp3.significance.f1_gain_hybrid_minus_rules.mean} \ci{exp3.significance.f1_gain_hybrid_minus_rules.ci95} (McNemar $p=\dec{exp3.significance.mcnemar_rules_vs_hybrid.p_value}$). Isolation Forest, trained on clean cases only, flags almost half of the clean invoices. On this suite XGBoost alone does as well as the hybrid. The rules stay because they deliver evidence, not a score.
+
+\subsection{EXP-4: does RAG Replay reduce unsupported claims?}
+The run is in progress. Its acceptance rule is fixed: against the single model, the interval of the hallucination-rate difference must lie below zero and that of the abstention-accuracy difference above zero.
+
+\section{Limitations and Ethics}
+The audit suite is synthetic: single-page invoices, fictional vendors, and half of the cases anomalous, where real audits see a few per cent. The EXP-3 figures show that the method works under controlled conditions and do not estimate field accuracy. EXP-1 has 34 test scans, and their degradations resemble the training corruptions, so the FUNSD result is the more honest one. EXP-4 uses numeric questions, a 1.5-billion-parameter model and automatic grading, and its size only reveals large effects. The rule that a computed figure needs a question asking for one was added after a live test had shown such an error, before any test question was answered. Hosted models are supported but were not evaluated.
+
+A finding is a reason to look, not an accusation. The system never uses the word fraud, never authorises a payment, and requires a decision by a second person. Before use on real suppliers, the anomaly model has to be recalibrated and checked for unequal error rates. All vendors and documents in the suite are fictional.
+
+\section{Conclusion}
+ProofCell AI shows that an auditing assistant can be useful without trusting its language model. Provenance, exact arithmetic and abstention removed unsafe decisions on scans, and a learned detector found what rules cannot see.  Two of the more sophisticated parts, the denoiser and the cross-encoder, did not earn their place and are off by default. The next step is a test on real, anonymised invoices.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+\end{document}
