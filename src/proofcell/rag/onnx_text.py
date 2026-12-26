@@ -52,8 +52,10 @@ class OnnxTextModel:
         graph = core.read_model(str(folder / "model.onnx"))
         if static_batch:
             graph.reshape({i.any_name: ov.PartialShape([static_batch, max_length]) for i in graph.inputs})
+        cache = get_settings().paths.data_dir / "interim" / "openvino_cache"  # models/ may be mounted read-only
+        cache.mkdir(parents=True, exist_ok=True)
         self.model = core.compile_model(graph, "CPU", {
-            "PERFORMANCE_HINT": "LATENCY", "CACHE_DIR": str(folder / "compiled"), "INFERENCE_NUM_THREADS": threads or max(1, (os.cpu_count() or 2) // 2)})
+            "PERFORMANCE_HINT": "LATENCY", "CACHE_DIR": str(cache), "INFERENCE_NUM_THREADS": threads or max(1, (os.cpu_count() or 2) // 2)})
         self.inputs = [i.any_name for i in self.model.inputs]
 
     def run(self, items: list, batch_size: int = 16) -> np.ndarray:

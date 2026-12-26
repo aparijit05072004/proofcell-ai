@@ -297,13 +297,19 @@ def cmd_rag(args) -> int:
             print("usage: proofcell rag search \"question\" [--case PC-0001]", file=sys.stderr)
             return 2
         index = HybridIndex.open(s.paths.vector_dir)
-        found = index.search(args.query, args.k, args.mode, {"case_id": args.case, "doc_type": args.doc_type})
+        found = index.search(args.query, args.k, args.mode or s.rag.mode, {"case_id": args.case, "doc_type": args.doc_type})
         for n, h in enumerate(found.hits, 1):
             c = h.chunk
             print(f"\n[{n}] {c.case_id} {c.doc_type} {c.filename} p{c.page_num} {c.cells or c.bbox}  score={h.score:.4f} "
                   f"(dense #{h.dense_rank}, bm25 #{h.bm25_rank})")
             print("    " + c.text[:300].replace("\n", "\n    "))
         index.close()
+    elif args.action == "check":
+        from proofcell.eval.regression import run_check
+
+        r = run_check(s, args.update)
+        _print(r)
+        return 0 if r["passed"] else 1
     elif args.action == "eval":
         from proofcell.eval.retrieval import run_exp2
 
@@ -475,13 +481,14 @@ def build_parser() -> argparse.ArgumentParser:
     n.set_defaults(fn=cmd_anomaly)
 
     g = sub.add_parser("rag", help="Phase 6 hybrid retrieval")
-    g.add_argument("action", choices=["index", "search", "eval"])
+    g.add_argument("action", choices=["index", "search", "eval", "check"])
     g.add_argument("query", nargs="?")
     g.add_argument("--case", help="only this case")
     g.add_argument("--doc-type", choices=["work_order", "measurement_book", "invoice", "supplement"])
-    g.add_argument("--mode", choices=["dense", "bm25", "rrf", "rerank"], default="rerank")
+    g.add_argument("--mode", choices=["dense", "bm25", "rrf", "rerank"], help="default: rag.mode from the config")
     g.add_argument("-k", type=int, default=5)
     g.add_argument("--limit", type=int, help="eval: only the first N reports (quick check)")
+    g.add_argument("--update", action="store_true", help="check: store the current result as the new baseline")
     g.set_defaults(fn=cmd_rag)
 
     q = sub.add_parser("ask", help="ask the audit agents a question")
@@ -493,7 +500,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     y = sub.add_parser("replay", help="Phase 9 calibration and EXP-4")
     y.add_argument("action", choices=["calibrate", "eval"])
-    y.add_argument("--limit", type=int, help="questions per group (quick check)")
+    y.add_argument("--limit", type=int, help="only the first N questions (quick check, no report)")
     y.set_defaults(fn=cmd_replay)
 
     sub.add_parser("mcp", help="read-only MCP server on stdio").set_defaults(fn=cmd_mcp)

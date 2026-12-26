@@ -5,6 +5,13 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint-and-unit:
     runs-on: ubuntu-latest
@@ -18,8 +25,10 @@ jobs:
         run: uv pip install --system --torch-backend cpu -e ".[ssl,app,dev]"
       - name: Ruff (source, tests, notebooks)
         run: ruff check .
-      - name: Unit tests
-        run: pytest tests/unit -q -n auto
+      - name: Unit, API, UI and prompt-injection tests with coverage
+        run: pytest tests/unit -q -n auto --cov --cov-report=term --cov-report=json
+      - name: Coverage gate (80% on core math, ingestion, rules and RAG)
+        run: python -m proofcell.eval.coverage_gate coverage.json
 
   integration:
     runs-on: ubuntu-latest
@@ -31,13 +40,36 @@ jobs:
           python-version: "3.15"
       - uses: astral-sh/setup-uv@v6
       - run: uv pip install --system -e ".[app,dev]"
-      - name: OCR models (cached between runs)
+      - name: Models (pinned and checksum-verified, cached between runs)
         uses: actions/cache@v4
         with:
-          path: models/ocr
-          key: ocr-ppocrv4-v1
+          path: |
+            models/ocr
+            models/rag
+          key: models-v2-${{ hashFiles('src/proofcell/data/public.py', 'src/proofcell/rag/onnx_text.py') }}
       - run: proofcell models download-ocr
+      - run: proofcell models download-text
+      - name: RAG regression check (real embedding model, seeded suite)
+        run: proofcell rag check
       - name: Synthetic suite (deterministic, seed 42)
         run: proofcell data generate
       - name: Integration tests (digital anchors, XLSX cell refs, OCR on a degraded scan)
         run: pytest tests/integration -q -m integration
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: lint-and-unit
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - name: Build the application image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: app
+          tags: proofcell-ai:app
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Smoke test (compose file, API health, sign-in, dashboard)
+        run: bash docker/smoke-test.sh

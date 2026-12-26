@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "proofcell-ai"
-version = "0.11.0"
+dynamic = ["version"]
 description = "Self-supervised multimodal document intelligence for verifiable financial auditing"
 readme = "README.md"
 requires-python = ">=3.15"
@@ -76,6 +76,9 @@ dev = [
 
 [project.scripts]
 proofcell = "proofcell.cli:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "proofcell.__version__" }
 
 [tool.setuptools.packages.find]
 where = ["src"]

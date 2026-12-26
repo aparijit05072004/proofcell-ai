@@ -29,7 +29,8 @@ RQ1-RQ3 carry the blueprint's numbering. RQ4 (EXP-3) and RQ5 are additions of th
 **H3.** Claim decomposition, NLI verification, deterministic arithmetic and trace-driven replay lower the hallucination rate and raise abstention accuracy compared with single-pass RAG.
 
 * **Metrics:** hallucination rate (answers asserted but wrong or unsupported), abstention accuracy on unanswerable questions, numerical exact match, latency.
-* **Statistics:** paired bootstrap CI and exact McNemar test.
+* **Statistics:** paired bootstrap CI and exact McNemar test. H3 is accepted only if, against the single LLM, the 95 % CI of the hallucination-rate difference lies below zero and that of the abstention-accuracy difference above zero (rule fixed on 2026-12-26, before the test run).
+* **Fixed in advance:** confidence is fitted on dev only. The release threshold follows from a stated cost (a wrong figure costs twice what a correct one earns), not from tuning.
 
 ## RQ4: Can learned detectors find anomalies that deterministic rules cannot? (EXP-3, Phase 5)
 

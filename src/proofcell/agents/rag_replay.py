@@ -73,7 +73,7 @@ class ReplayEngine:
     def __init__(self, calibration: Calibration | None = None, trace_model: TraceModel | None = None, folder: Path | None = None):
         folder = folder or get_settings().paths.models_dir / "replay"
         self.cal = calibration or Calibration.load(folder / "calibration.json")
-        path = folder / "trace_autoencoder.joblib"
+        path = folder / "trace_autoencoder.json"
         self.trace = trace_model or (TraceModel.load(path) if path.exists() else None)
 
     def features(self, claims: list[Claim], hits: list[Hit]) -> list[float]:
