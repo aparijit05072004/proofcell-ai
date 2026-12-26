@@ -69,7 +69,7 @@ def execute(call: CalcCall, earlier: list[CalcResult] | None = None) -> CalcResu
         else:
             if re.search(r"\d\s+\d", raw):  # the OCR-tolerant money parser would join these into one number
                 raise ValueError(f"Expected one number in {raw!r}")
-            values.append(to_decimal(raw.replace("%", "")))
+            values.append(to_decimal(raw.strip().lstrip("#").replace("%", "")))  # "#2.1" is a figure, not a reference
     with localcontext() as ctx:
         ctx.prec = 40
         result = _run(call.operation, values)

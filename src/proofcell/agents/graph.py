@@ -399,6 +399,7 @@ def substitute(answer: str, calcs: list[CalcResult]) -> str:
         i = int(m.group(1))
         return calcs[i].display if i < len(calcs) else UNRESOLVED
 
+    answer = re.sub(r"#(?=\d[\d,]*[.,]\d)", "", answer)  # "#2.1" is the figure 2.1, not result 2; it is checked like any other
     return re.sub(r"#(\d+)", repl, answer)
 
 

@@ -225,6 +225,18 @@ def fit_weights(x: np.ndarray, y: np.ndarray, l2: float = 0.05) -> tuple[np.ndar
     return r.x[:-1], float(r.x[-1])
 
 
+def pick_l2(x: np.ndarray, y: np.ndarray, groups: list[str]) -> float:
+    """Penalty with the lowest grouped cross-validated log loss. A fixed one would decide how sure the system may ever be."""
+    def cv(l2: float) -> float:
+        z = np.zeros(len(y))
+        for a, b in GroupKFold(min(5, len(set(groups)))).split(x, y, groups):
+            w, bias = fit_weights(x[a], y[a], l2)
+            z[b] = x[b] @ w + bias
+        return float(np.mean(np.logaddexp(0, z) - y * z))
+
+    return min((0.05, 0.02, 0.01, 0.005, 0.002, 0.001), key=cv)
+
+
 def fit_temperature(z: np.ndarray, y: np.ndarray) -> float:
     r = minimize_scalar(lambda t: float(np.mean(np.logaddexp(0, z / t) - y * z / t)), bounds=(0.25, 10), method="bounded")
     return float(r.x)
@@ -284,13 +296,13 @@ def calibrate(s: Settings, limit: int | None = None) -> dict:
     fit = [r for r in used if r["asserted"]]
     x, y = np.array([r["features"] for r in fit]), np.array([float(r["correct"]) for r in fit])
     groups = [r["group"] for r in fit]
-    oof = np.zeros(len(y))
+    oof, l2 = np.zeros(len(y)), pick_l2(x, y, groups)
     for a, b in GroupKFold(min(5, len(set(groups)))).split(x, y, groups):
-        w, bias = fit_weights(x[a], y[a])
+        w, bias = fit_weights(x[a], y[a], l2)
         oof[b] = x[b] @ w + bias
     temperature = fit_temperature(oof, y)
     p = 1 / (1 + np.exp(-oof / temperature))
-    w, bias = fit_weights(x, y)
+    w, bias = fit_weights(x, y, l2)
     low = WRONG_ANSWER_COST / (1 + WRONG_ANSWER_COST)
     cal = Calibration([round(float(v), 4) for v in w], round(bias, 4), round(temperature, 4), 0.80, round(low, 4),
                       f"TAT-DQA dev + synthetic train, {len(fit)} asserted drafts")
@@ -298,7 +310,7 @@ def calibrate(s: Settings, limit: int | None = None) -> dict:
     curve = [{"threshold": t, "released": int((p >= t).sum()), "wrong_share": round(float(1 - y[p >= t].mean()), 4) if (p >= t).any()
               else None} for t in (0.0, 0.4, 0.5, 0.6, 0.6667, 0.7, 0.8)]
     out = {"questions": len(used), "asserted": len(fit), "asserted_correct": int(y.sum()), "weights": cal.weights, "bias": cal.bias,
-           "temperature": cal.temperature, "high": cal.high, "low": cal.low, "cv_auroc": round(float(roc_auc_score(y, p)), 4),
+           "l2": l2, "highest_confidence": round(float(cal.confidence(np.ones(3))[0]), 4), "temperature": cal.temperature, "high": cal.high, "low": cal.low, "cv_auroc": round(float(roc_auc_score(y, p)), 4),
            "cv_ece": round(ece(p, y), 4), "cv_brier": round(float(np.mean((p - y) ** 2)), 4),
            "brier_of_base_rate": round(float(y.mean() * (1 - y.mean())), 4), "cv_release_curve": curve, "trace_model": trace_stats,
            "writer": s.llm.roles["reason"]}
@@ -400,6 +412,7 @@ def summarise(data: list[dict], s: Settings) -> dict:
                       "abstention_accuracy": float(1 - c["asserted"][m_no].mean()) if m_no.any() else None,
                       "abstained_on_answerable": float(1 - c["asserted"][m_yes].mean()) if m_yes.any() else None,
                       "supported_claims": float(np.mean(sup)) if sup else None,
+                      "net_benefit": float((c["correct"] - WRONG_ANSWER_COST * c["hallucinated"])[mask].mean()),
                       "median_seconds": float(np.median(sec)) if sec else None, "answers": int(released)}
         return out
 
@@ -414,17 +427,18 @@ def summarise(data: list[dict], s: Settings) -> dict:
                          "changed_pairs": test["only_a_correct"] + test["only_b_correct"]}
         return out
 
-    main = compare("single", "replay")
+    main, overall = compare("single", "replay"), block(yes | no)
     causes = Counter(c for d in data for c in d["replay"]["causes"])
     changed = Counter(("fixed" if b["correct"] and not a["correct"] else "withdrawn, was wrong" if a["hallucinated"] and not b["asserted"]
                        else "withdrawn, was correct" if a["correct"] and not b["asserted"] else "broken" if a["correct"] else "other")
                       for a, b in zip(graded["math"], graded["replay"], strict=True)
                       if (a["correct"], a["asserted"]) != (b["correct"], b["asserted"]))
     return {"questions": len(data), "answerable": int(yes.sum()), "unanswerable": int(no.sum()), "writer": s.llm.roles["reason"],
-            "overall": block(yes | no), **{k: block(kinds == k) for k in ("tatdqa", "synthetic") if (kinds == k).any()},
+            "overall": overall, **{k: block(kinds == k) for k in ("tatdqa", "synthetic") if (kinds == k).any()},
             "replay_vs_single": main, "replay_vs_math": compare("math", "replay"), "math_vs_single": compare("single", "math"),
             "replay_causes": dict(causes), "effect_of_verification": dict(changed),
-            "h3_supported": main["hallucination_rate"]["ci95"][1] < 0 and main["abstention_accuracy"]["ci95"][0] > 0}
+            "h3_supported": main["hallucination_rate"]["ci95"][1] < 0 and main["abstention_accuracy"]["ci95"][0] > 0
+            and overall["replay"]["net_benefit"] > 0}
 
 
 def _fmt(v, pct: bool = True) -> str:
@@ -433,9 +447,9 @@ def _fmt(v, pct: bool = True) -> str:
 
 def _table(block: dict) -> str:
     cols = [("hallucination_rate", True), ("wrong_among_answers", True), ("numerical_exact_match", True), ("abstention_accuracy", True),
-            ("abstained_on_answerable", True), ("supported_claims", True), ("median_seconds", False)]
+            ("abstained_on_answerable", True), ("net_benefit", True), ("supported_claims", True), ("median_seconds", False)]
     lines = ["| Arm | Hallucination rate | Wrong among answers | Numerical exact match | Abstention accuracy | Abstained though answerable | "
-             "Supported claims (automatic) | Median time |", "|---|---|---|---|---|---|---|---|"]
+             "Net benefit | Supported claims (automatic) | Median time |", "|---|---|---|---|---|---|---|---|---|"]
     for a, label in ARMS.items():
         lines.append(f"| {label} | " + " | ".join(_fmt(block[a][k], p) for k, p in cols) + " |")
     return "\n".join(lines)
@@ -454,9 +468,10 @@ def _write(s: Settings, r: dict, data: list[dict]) -> None:
     (metrics / "exp4_replay.json").write_text(json.dumps(r, indent=2), encoding="utf-8")
     c = json.loads((metrics / "replay_calibration.json").read_text(encoding="utf-8"))
     curve = "\n".join(f"| {x['threshold']:.2f} | {x['released']} | {_fmt(x['wrong_share'])} |" for x in c["cv_release_curve"])
-    verdict = ("**H3 is supported**: the hallucination interval lies below zero and the abstention interval above zero."
+    verdict = ("**H3 is supported**: the hallucination interval lies below zero, the abstention interval above zero, and answering pays off."
                if r["h3_supported"] else
-               "**H3 is not supported** under the pre-registered rule (hallucination interval below zero and abstention interval above zero).")
+               "**H3 is not supported** under the pre-registered rule (hallucination interval below zero, abstention interval above zero, "
+               "positive net benefit).")
     causes = ", ".join(f"{k.replace('_', ' ').lower()} {v}" for k, v in sorted(r["replay_causes"].items(), key=lambda x: -x[1])) or "none"
     effect = ", ".join(f"{k}: {v}" for k, v in r["effect_of_verification"].items()) or "none"
     text = f"""# Phase 9: RAG Replay and EXP-4
@@ -514,6 +529,8 @@ Diagnosed causes of replays: {causes}. Effect of verification on single answers:
 
 - **Hallucination rate** counts asserted answers that are wrong or that answer an unanswerable question, over all questions.
   A system can lower it by refusing more often, so exact match and "abstained though answerable" belong next to it.
+- **Net benefit** per 100 questions: a correct figure earns 1, a wrong one costs {WRONG_ANSWER_COST:.0f}, an abstention 0. A system that never
+  answers scores 0, so only a positive value shows that answering is worthwhile.
 - Unanswerable TAT-DQA questions are put to a similar report of another company in which the question's two rarest content
   words and the gold figure do not occur. Synthetic ones ask for contract terms that no document states.
 - Grading is numeric and automatic: an answer is correct if it contains the gold figure at the coarser written precision. Signs

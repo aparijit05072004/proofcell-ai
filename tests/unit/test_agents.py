@@ -87,6 +87,7 @@ def test_unknown_citation_fails_the_claim():
 def test_split_and_substitute():
     assert split_claims("Rate is 800. Quantity is 1,250.\n- Total differs") == ["Rate is 800.", "Quantity is 1,250.", "Total differs"]
     assert "calculation failed" in substitute("It is #3", [])
+    assert substitute("Rose by #2.1 to #14,883.", []) == "Rose by 2.1 to 14,883."  # small models write figures like this
 
 
 # ---------------------------------------------------------------------------- replay logic

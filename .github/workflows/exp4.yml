@@ -4,12 +4,24 @@ name: exp4
 
 on:
   workflow_dispatch:
+    inputs:
+      model:
+        description: Local writer (Ollama name)
+        default: qwen2.5:3b
+      stage:
+        description: "calibrate = dev questions only, all = also the test questions"
+        type: choice
+        options: [calibrate, all]
+        default: calibrate
+
+run-name: exp4 ${{ inputs.stage }} ${{ inputs.model }}
 
 permissions:
   contents: read
 
 env:
-  MODEL: qwen2.5:1.5b
+  MODEL: ${{ inputs.model }}
+  PROOFCELL_LLM__ROLES__REASON: '["ollama:${{ inputs.model }}"]'
 
 jobs:
   calibrate:
@@ -33,9 +45,12 @@ jobs:
       - run: proofcell data generate
       - name: Ollama
         run: |
-          curl -fsSL https://ollama.com/install.sh | sh
-          for _ in $(seq 30); do curl -fs http://localhost:11434/api/version && break; sleep 2; done
-          ollama pull "$MODEL"
+          curl -fsSL --retry 5 https://ollama.com/install.sh | sh
+          up() { curl -fs http://localhost:11434/api/version; }
+          for _ in $(seq 15); do up && break; sleep 2; done
+          up || { nohup ollama serve > /tmp/ollama.log 2>&1 & }
+          for _ in $(seq 30); do up && break; sleep 2; done
+          for _ in 1 2 3; do ollama pull "$MODEL" && break; sleep 10; done
           ollama show "$MODEL"
       - name: Results of earlier jobs
         uses: actions/download-artifact@v5
@@ -65,10 +80,10 @@ jobs:
             reports/metrics/replay_calibration.json
             reports/metrics/exp4_*
             reports/phase9_rag_replay_report.md
-            configs/base.yaml
 
   answer:
     needs: calibrate
+    if: inputs.stage == 'all'
     runs-on: ubuntu-latest
     timeout-minutes: 330
     strategy:
