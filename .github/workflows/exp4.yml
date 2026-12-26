@@ -13,20 +13,28 @@ on:
         type: choice
         options: [calibrate, all]
         default: calibrate
+      dev_run:
+        description: "Optional: id of an earlier run whose dev answers are reused (same model, same code)"
+        default: ""
 
 run-name: exp4 ${{ inputs.stage }} ${{ inputs.model }}
 
 permissions:
   contents: read
+  actions: read # to reuse the dev answers of an earlier run
 
 env:
   MODEL: ${{ inputs.model }}
   PROOFCELL_LLM__ROLES__REASON: '["ollama:${{ inputs.model }}"]'
 
 jobs:
-  calibrate:
+  dev:
+    if: inputs.dev_run == ''
     runs-on: ubuntu-latest
     timeout-minutes: 330
+    strategy:
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     steps: &setup
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -58,15 +66,30 @@ jobs:
           path: .
           merge-multiple: true
         continue-on-error: true
+      - name: Dev answers of an earlier run
+        if: inputs.dev_run != '' && github.job == 'calibrate'
+        uses: actions/download-artifact@v5
+        with:
+          name: calibrate-all
+          path: .
+          run-id: ${{ inputs.dev_run }}
+          github-token: ${{ github.token }}
       - name: Run
         env:
           SHARD: ${{ matrix.shard }}
         run: |
           case "$GITHUB_JOB" in
-            calibrate) proofcell replay calibrate ;;
-            answer)    proofcell replay eval --shard "$SHARD/8"
+            dev)       proofcell replay calibrate --shard "$SHARD/16"
+                       mv data/interim/replay/dev.jsonl "data/interim/replay/dev-$SHARD.jsonl"
+                       rm -r models/replay ;; # the calibrate job writes the one that counts
+            calibrate) if ls data/interim/replay/dev-*.jsonl; then
+                         cat data/interim/replay/dev-*.jsonl > data/interim/replay/dev.jsonl
+                       fi
+                       test -s data/interim/replay/dev.jsonl
+                       proofcell replay calibrate ;;
+            answer)    proofcell replay eval --shard "$SHARD/16"
                        mv data/interim/replay/test.jsonl "data/interim/replay/test-$SHARD.jsonl" ;;
-            report)    cat data/interim/replay/test-?.jsonl > data/interim/replay/test.jsonl
+            report)    cat data/interim/replay/test-*.jsonl > data/interim/replay/test.jsonl
                        proofcell replay eval ;;
           esac
       - uses: actions/upload-artifact@v4
@@ -81,18 +104,26 @@ jobs:
             reports/metrics/exp4_*
             reports/phase9_rag_replay_report.md
 
+  calibrate:
+    needs: dev
+    if: ${{ !cancelled() && needs.dev.result != 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps: *setup
+
   answer:
     needs: calibrate
-    if: inputs.stage == 'all'
+    if: ${{ !cancelled() && needs.calibrate.result == 'success' && inputs.stage == 'all' }}
     runs-on: ubuntu-latest
     timeout-minutes: 330
     strategy:
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     steps: *setup
 
   report:
     needs: answer
+    if: ${{ !cancelled() && needs.answer.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps: *setup

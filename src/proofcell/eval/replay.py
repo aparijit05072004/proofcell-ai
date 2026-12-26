@@ -247,6 +247,16 @@ def ece(p: np.ndarray, y: np.ndarray, bins: int = 5) -> float:
     return float(sum(len(i) / len(p) * abs(p[i].mean() - y[i].mean()) for i in cut if len(i)))
 
 
+def take_shard(questions: list[dict], shard: str | None) -> list[dict]:
+    """`shard` = "2/4" takes the second of every four questions. Shards never overlap and together cover everything."""
+    if not shard:
+        return questions
+    part, parts = (int(x) for x in shard.split("/"))
+    if not 1 <= part <= parts:
+        raise ValueError(f"shard {shard}: the part must lie between 1 and {parts}")
+    return questions[part - 1::parts]
+
+
 def fit_trace_model(s: Settings, index: HybridIndex, docs: dict) -> tuple[TraceModel, dict]:
     """Self-supervised: learn successful dev retrievals, then check that questions put to a wrong report look unusual."""
     qs = [q for q in tatdqa_questions("dev", s) if q["gold"] and q["doc"] in docs]
@@ -273,8 +283,10 @@ def fit_trace_model(s: Settings, index: HybridIndex, docs: dict) -> tuple[TraceM
                    "auroc_successful_vs_wrong_report": round(float(auc), 4)}
 
 
-def calibrate(s: Settings, limit: int | None = None) -> dict:
+def calibrate(s: Settings, limit: int | None = None, shard: str | None = None) -> dict:
+    """With `shard` only the drafts are written and nothing is fitted; the JSONL files can be merged later."""
     index, docs, questions = prepare(s, "dev")
+    questions = take_shard(questions, shard)
     folder = s.paths.models_dir / "replay"
     trace, trace_stats = fit_trace_model(s, index, docs)
     trace.save(folder / "trace_autoencoder.json")
@@ -292,6 +304,8 @@ def calibrate(s: Settings, limit: int | None = None) -> dict:
                           "draft": draft, "seconds": sum(m["seconds"] for m in r["llm"])})
             log.info(f"dev {n}/{len(questions)} answerable={q['answerable']} asserted={released} correct={ok}: {draft[:90]}")
     index.close()
+    if shard:
+        return {"shard": shard, "questions": len(questions[:limit])}
     used = [rows.done[q["qid"]] for q in questions[:limit] if q["qid"] in rows.done]
     fit = [r for r in used if r["asserted"]]
     x, y = np.array([r["features"] for r in fit]), np.array([float(r["correct"]) for r in fit])
@@ -310,7 +324,8 @@ def calibrate(s: Settings, limit: int | None = None) -> dict:
     curve = [{"threshold": t, "released": int((p >= t).sum()), "wrong_share": round(float(1 - y[p >= t].mean()), 4) if (p >= t).any()
               else None} for t in (0.0, 0.4, 0.5, 0.6, 0.6667, 0.7, 0.8)]
     out = {"questions": len(used), "asserted": len(fit), "asserted_correct": int(y.sum()), "weights": cal.weights, "bias": cal.bias,
-           "l2": l2, "highest_confidence": round(float(cal.confidence(np.ones(3))[0]), 4), "temperature": cal.temperature, "high": cal.high, "low": cal.low, "cv_auroc": round(float(roc_auc_score(y, p)), 4),
+           "l2": l2, "highest_confidence": round(float(cal.confidence(np.ones(3))[0]), 4), "temperature": cal.temperature,
+           "high": cal.high, "low": cal.low, "cv_auroc": round(float(roc_auc_score(y, p)), 4),
            "cv_ece": round(ece(p, y), 4), "cv_brier": round(float(np.mean((p - y) ** 2)), 4),
            "brier_of_base_rate": round(float(y.mean() * (1 - y.mean())), 4), "cv_release_curve": curve, "trace_model": trace_stats,
            "writer": s.llm.roles["reason"]}
@@ -369,9 +384,7 @@ def run_exp4(s: Settings, limit: int | None = None, shard: str | None = None) ->
     full = AuditGraph(index, router, settings=s)
     plain = AuditGraph(index, router, replay=NoVerification(), nli=lambda pairs: np.zeros((len(pairs), 2)), settings=s)
     rows = Rows(s.paths.data_dir / "interim" / "replay" / "test.jsonl")
-    if shard:
-        part, parts = (int(x) for x in shard.split("/"))
-        questions = questions[part - 1::parts]
+    questions = take_shard(questions, shard)
     for n, q in enumerate(questions[:limit], 1):
         if q["qid"] in rows.done:
             continue

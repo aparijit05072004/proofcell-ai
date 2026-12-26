@@ -5,7 +5,15 @@ import pytest
 
 from proofcell.agents.trace_model import TRACE_FEATURES, TraceModel
 from proofcell.core.config import get_settings
-from proofcell.eval.replay import REFUSAL, fit_temperature, fit_weights, is_correct, numeric_gold, summarise
+from proofcell.eval.replay import (
+    REFUSAL,
+    fit_temperature,
+    fit_weights,
+    is_correct,
+    numeric_gold,
+    summarise,
+    take_shard,
+)
 
 
 @pytest.mark.parametrize(("answer", "gold", "ok"), [
@@ -54,6 +62,15 @@ def test_trace_model_round_trip(tmp_path):
     m = TraceModel().fit(good)
     m.save(tmp_path / "t.json")
     assert np.allclose(TraceModel.load(tmp_path / "t.json").score(good), m.score(good), atol=0.02)
+
+
+def test_shards_cover_every_question_once():
+    questions = [{"qid": str(i)} for i in range(10)]
+    parts = [take_shard(questions, f"{i}/3") for i in (1, 2, 3)]
+    assert sorted(q["qid"] for p in parts for q in p) == sorted(q["qid"] for q in questions)
+    assert take_shard(questions, None) == questions
+    with pytest.raises(ValueError):
+        take_shard(questions, "0/3")
 
 
 def test_summary_counts_and_pre_registered_rule():
