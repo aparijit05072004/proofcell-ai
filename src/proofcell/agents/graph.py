@@ -12,6 +12,7 @@ PENDING_HUMAN_REVIEW: the graph recommends, a person decides.
 
 from __future__ import annotations
 
+import re
 import time
 from collections.abc import Callable
 from typing import Any
@@ -35,11 +36,20 @@ from proofcell.security.untrusted import injection_hits, wrap
 
 log = get_logger("agents")
 ABSTAIN_TEXT = "Insufficient verified evidence to confirm this claim."
-AUDIT_WORDS = ("audit", "discrepan", "overcharg", "overbill", "support", "match", "approve", "pay", "claim", "correct", "anomal",
-               "suspicious", "check", "verify", "review", "exceed", "difference", "differ", "flag")
+AUDIT_WORDS = ("audit", "discrepan", "overcharg", "overbill", "anomal", "suspicious", "check", "verify", "review", "flag")
+# These also occur in plain lookups ("the approved rate"), so one of them is not enough in a what/which/who question.
+WEAK_AUDIT_WORDS = ("support", "match", "approve", "pay", "claim", "correct", "exceed", "differ")
+LOOKUP = re.compile(r"(what|which|who|whom|whose|when|where|how|list|show|name|give)\b", re.I)
 LABEL = {"CONFIRMED_CALCULATION_DISCREPANCY": "Confirmed calculation discrepancy",
          "POSSIBLE_DOCUMENTATION_ISSUE": "Possible documentation issue", "SUSPECTED_ANOMALY": "Suspected anomaly",
          "NO_DISCREPANCY": "No discrepancy found", "INSUFFICIENT_EVIDENCE": "Insufficient evidence"}
+
+
+def wants_audit(query: str) -> bool:
+    """Does the user want the case audited, rather than one fact read from its documents?"""
+    q = query.lower().strip()
+    weak = sum(w in q for w in WEAK_AUDIT_WORDS)
+    return any(w in q for w in AUDIT_WORDS) or weak >= (2 if LOOKUP.match(q) else 1)
 
 
 class Decomposition(BaseModel):
@@ -122,7 +132,7 @@ class AuditGraph:
         filters = {k: v for k, v in (st.get("filters") or {}).items() if v}
         if case_id:
             filters["case_id"] = case_id
-        audit = bool(case_id or st.get("uploads")) and any(w in query.lower() for w in AUDIT_WORDS)
+        audit = bool(case_id or st.get("uploads")) and wants_audit(query)
         queries, meta = [query], []
         multi = not audit and (" and " in query.lower() or query.count("?") > 1) and len(query.split()) > 14
         if multi and self.router.available("decompose"):
@@ -385,8 +395,6 @@ def run_calculations(calls: list[CalcCall]) -> tuple[list[CalcResult], list[str]
 
 def substitute(answer: str, calcs: list[CalcResult]) -> str:
     """Put exact results where the model wrote #0, #1, ... An unresolved reference stays visible and fails verification."""
-    import re
-
     def repl(m: re.Match) -> str:
         i = int(m.group(1))
         return calcs[i].display if i < len(calcs) else UNRESOLVED

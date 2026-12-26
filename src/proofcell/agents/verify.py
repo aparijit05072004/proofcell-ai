@@ -2,7 +2,7 @@
 
 Every factual sentence of a draft becomes a claim and gets two independent checks:
   * numbers  - each figure must stand in a cited passage, or be the result of a Decimal calculation whose
-               own operands stand in a cited passage (binary);
+               own operands stand in a cited passage and that the question asks for (binary);
   * language - a DeBERTa NLI model gives P(entailment) of the claim against the cited passages.
 """
 
@@ -26,6 +26,14 @@ _ID = re.compile(r"\b[A-Z]{2,4}-\d{2,4}(?:-\d{2,5})?\b")
 _SCALE = {"thousand": Decimal(1000), "million": Decimal(10) ** 6, "billion": Decimal(10) ** 9, "lakh": Decimal(10) ** 5,
           "crore": Decimal(10) ** 7}
 UNRESOLVED = "(calculation failed)"  # stands where the model referred to a result that does not exist
+# Wording that asks for a derived figure. It is present in 99 % of the TAT-DQA train and dev questions whose gold
+# answer is a calculation, so a computed figure given to any other question is nearly always a misreading.
+_ASKS_CALC = re.compile(
+    r"%|\b(chang\w*|differ\w*|increas\w*|decreas\w*|declin\w*|grow\w*|grew|reduc\w*|drop\w*|fell|rise|rose|varia\w*|excess|"
+    r"exceed\w*|average|mean|total|sum\w*|combined|altogether|together|ratio|proportion|percent\w*|share|margin|times|how many|"
+    r"count|number of|more|less|higher|lower|greater|larger|smaller|gap|remain\w*|net|exclud\w*|deduct\w*|minus|plus|added|adding|"
+    r"subtract\w*|divid\w*|multipl\w*|per|over|between|compared|highest|lowest|largest|smallest|maximum|minimum|calculat\w*|"
+    r"comput\w*|overcharg\w*|overbill\w*|shortfall|balance)\b", re.I)
 CONSTANTS = {Decimal(1), Decimal(100)}  # allowed in a formula without evidence
 
 
@@ -38,6 +46,7 @@ class Claim:
     entailment: float = 0.0
     contradiction: float = 0.0
     citation_ok: bool = True
+    needless_calc: bool = False  # a computed figure answers a question that asked for a printed one
 
     def to_dict(self) -> dict:
         return {**self.__dict__, "entailment": round(self.entailment, 4), "contradiction": round(self.contradiction, 4)}
@@ -133,6 +142,9 @@ def verify_claims(claims: list[tuple[str, list[int]]], evidence: list[Chunk], ca
         c = Claim(text, valid, citation_ok=bool(valid) and len(valid) == len(set(cited)))
         passages = [evidence[i].index_text for i in valid]
         c.bad_numbers = check_numbers(text, passages, calcs, question)
+        if not c.bad_numbers and question and not _ASKS_CALC.search(question):
+            c.bad_numbers = check_numbers(text, passages, [], question)  # without calculations: printed figures only
+            c.needless_calc = bool(c.bad_numbers)
         c.numbers_ok = not c.bad_numbers
         # state calculation results as premises: NLI judges wording, arithmetic is settled above
         facts = " ".join(f"The {k.operation.replace('_', ' ')} of {', '.join(k.operands)} is {k.display}." for k in calcs)

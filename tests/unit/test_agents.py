@@ -3,7 +3,7 @@ import json
 import numpy as np
 import pytest
 
-from proofcell.agents.graph import AuditGraph, run_calculations, substitute
+from proofcell.agents.graph import AuditGraph, run_calculations, substitute, wants_audit
 from proofcell.agents.rag_replay import Calibration, ReplayEngine, diagnose, replay_plan
 from proofcell.agents.trace_model import TraceModel, trace_features
 from proofcell.agents.verify import Claim, check_numbers, numbers_in, split_claims, verify_claims
@@ -125,6 +125,31 @@ def test_a_bare_figure_is_judged_together_with_its_question():
     verify_claims([("196.9", [0])], [chunk_for(TABLE)], [], "What were the Americas assets in 2019?",
                   lambda pairs: seen.extend(pairs) or agree(pairs))
     assert seen[0][1] == "What were the Americas assets in 2019? 196.9"
+
+
+def test_a_computed_figure_needs_a_question_that_asks_for_one():
+    """Found in a live run: 960 - 800 = 160 was reported as 'the revised rate'."""
+    rates = "Item | Original rate (INR) | Revised rate (INR)\nEXC | 800.00 | 960.00"
+    calcs, _ = run_calculations([CalcCall(operation="subtract", operands=["960", "800"])])
+
+    def check(answer, question):
+        return verify_claims([(answer, [0])], [chunk_for(rates)], calcs, question, agree)[0]
+
+    wrong = check("The revised rate is 160.", "What is the revised rate of excavation?")
+    assert (wrong.numbers_ok, wrong.needless_calc, wrong.bad_numbers) == (False, True, ["160"])
+    assert diagnose([wrong], [Hit(chunk_for(rates), 1.0)], True, rates) == "NEEDLESS_CALCULATION"
+    assert "copy the figure" in replay_plan("NEEDLESS_CALCULATION", "q", [wrong], {}, 1)["feedback"]
+    assert check("The revised rate is 960.", "What is the revised rate of excavation?").numbers_ok
+    assert check("The rate rose by 160.", "What is the change in the rate of excavation?").numbers_ok
+
+
+@pytest.mark.parametrize(("query", "audit"), [
+    ("Audit this case", True), ("Is the claimed amount supported?", True), ("Can we pay this invoice?", True),
+    ("What is the difference between the claimed and the supported amount?", True), ("What discrepancies are there?", True),
+    ("What is the approved rate of excavation in the work order?", False), ("When is the payment due?", False),
+    ("What is the difference between the original and the revised rate?", False), ("What is the claimed amount?", False)])
+def test_lookup_questions_are_not_answered_with_an_audit(query, audit):
+    assert wants_audit(query) is audit
 
 
 def test_trace_model_flags_flat_retrieval():

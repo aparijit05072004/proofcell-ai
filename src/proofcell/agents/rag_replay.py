@@ -28,6 +28,7 @@ CAUSES = {
     "OCR_NOISE": "The evidence comes from a scan that was read with low confidence.",
     "OUTDATED_VERSION": "A later rate revision may replace the cited rate.",
     "ARITHMETIC_ERROR": "A figure is neither in the evidence nor the result of a checked calculation.",
+    "NEEDLESS_CALCULATION": "The answer gives a computed figure, but the question asks for one that is printed.",
     "UNSUPPORTED_CLAIM": "The cited passage does not support the wording of the claim.",
 }
 
@@ -105,6 +106,8 @@ def diagnose(claims: list[Claim], hits: list[Hit], evidence_found: bool, page_te
     cited = [hits[i].chunk for c in claims for i in c.citations if i < len(hits)] or [hits[0].chunk]
     if min(c.ocr_confidence for c in cited) < 0.85:
         return "OCR_NOISE"
+    if any(c.needless_calc for c in claims):
+        return "NEEDLESS_CALCULATION"
     bad = [b for c in claims for b in c.bad_numbers]
     if bad:
         on_page = {v for _, v in numbers_in(page_text)}
@@ -135,6 +138,9 @@ def replay_plan(cause: str, question: str, claims: list[Claim], filters: dict, e
         plan["feedback"] = (f"The figures {bad} are not in the evidence. Copy operands from the evidence and put every computed "
                             "figure into \"calculations\", then refer to it as #0." if bad else
                             "You referred to #0 without a valid calculation. Add the calculation, or copy the printed figure.")
+    elif cause == "NEEDLESS_CALCULATION":
+        plan["feedback"] = ("The figure asked for is printed in the evidence. Leave \"calculations\" empty and copy the figure from "
+                            "the column that the question names.")
     elif cause == "UNSUPPORTED_CLAIM":
         plan["whole_page"] = True
         plan["feedback"] = "State only what the evidence says, using its own wording."
