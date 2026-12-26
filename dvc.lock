@@ -340,3 +340,45 @@ stages:
       hash: md5
       md5: 71a8b7bd03a75ed29a36e439217b230a
       size: 2810
+  exp2:
+    cmd: proofcell rag eval
+    deps:
+    - path: data/raw/tatdqa
+      hash: md5
+      md5: dbf352cf748a114270966661d36e8d3b.dir
+      size: 342219716
+      nfiles: 6
+    - path: models/rag
+      hash: md5
+      md5: f8d1d58b25f85b056270adb1f2f5e748.dir
+      size: 631383409
+      nfiles: 12
+    - path: src/proofcell/eval/retrieval.py
+      hash: md5
+      md5: 887b90330bad78c863da42a21a414cd2
+      size: 14571
+    - path: src/proofcell/rag
+      hash: md5
+      md5: 98592b0bfeead03fa8b411af3753e59b.dir
+      size: 134363
+      nfiles: 14
+    params:
+      configs/base.yaml:
+        rag:
+          chunk_tokens: 400
+          chunk_overlap: 60
+          dense_top_k: 20
+          bm25_top_k: 20
+          rrf_k: 60
+          rerank_candidates: 15
+          final_k: 5
+          mode: rrf
+    outs:
+    - path: reports/metrics/exp2_retrieval.json
+      hash: md5
+      md5: 9786696e7ad7d64c82a542927d4750be
+      size: 6078
+    - path: reports/phase6_retrieval_report.md
+      hash: md5
+      md5: 95018d8f78e6936fe73a50c9d3e81c03
+      size: 4513

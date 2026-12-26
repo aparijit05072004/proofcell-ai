@@ -1,4 +1,4 @@
-# Reproducible Phase 2-5 pipeline. `dvc repro` re-runs only stages whose inputs changed.
+# Reproducible pipeline for Phases 2-6 and 9. `dvc repro` re-runs only stages whose inputs changed.
 # Raw downloads (data/raw) and OCR models (models/ocr) are tracked with `dvc add` (*.dvc files).
 stages:
   generate:
@@ -125,4 +125,21 @@ stages:
           cache: false
     metrics:
       - reports/metrics/anomaly.json:
+          cache: false
+
+  exp2:
+    cmd: proofcell rag eval
+    deps:
+      - data/raw/tatdqa
+      - models/rag
+      - src/proofcell/rag
+      - src/proofcell/eval/retrieval.py
+    params:
+      - configs/base.yaml:
+          - rag
+    outs:
+      - reports/phase6_retrieval_report.md:
+          cache: false
+    metrics:
+      - reports/metrics/exp2_retrieval.json:
           cache: false

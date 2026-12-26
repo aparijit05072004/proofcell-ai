@@ -1,0 +1,22 @@
+# Weekly check of every pinned package against the public vulnerability databases.
+name: dependency-audit
+
+on:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [requirements.lock, .github/workflows/dependency-audit.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+      # CVE-2026-137940: crash in Pillow's ImageMath, which this project never calls. No fixed release exists yet.
+      - run: uvx pip-audit -r requirements.lock --no-deps --disable-pip --ignore-vuln CVE-2026-137940

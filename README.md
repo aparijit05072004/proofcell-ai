@@ -1,182 +1,147 @@
 # ProofCell AI
 
-**Evidence-first auditing of construction invoices.** ProofCell reconciles a work order (PDF), a
-measurement book (XLSX) and an invoice (digital PDF *or* a phone-quality scan). Every number it uses
-is traced to a **page + bounding box** or a **sheet!cell**. Every calculation is a Decimal trace,
-never an estimate. When the evidence is not good enough, it says **ABSTAIN** and lists what a person
-should check.
+[![ci](https://github.com/aparijit05072004/proofcell-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/aparijit05072004/proofcell-ai/actions/workflows/ci.yml)
+![Python 3.15](https://img.shields.io/badge/python-3.15-blue)
+
+**Evidence-first auditing of construction invoices.** ProofCell compares a work order (PDF), a measurement book (XLSX) and an
+invoice (PDF or scan). Every figure it reports can be traced to a page region or a spreadsheet cell. If the evidence is not
+good enough, it abstains and says what is missing.
+
+> **Rules decide, models explain, people approve.** No language model can set an amount, a classification or an approval.
+
+![Discrepancy board: billed 1,500 m3 against 1,250 m3 measured, with the figure highlighted on the invoice](docs/images/discrepancy_board.png)
 
 ```text
-> proofcell audit PC-0001
-PC-0001: REVIEW  [CONFIRMED_CALCULATION_DISCREPANCY]  invoice source: digital PDF
-  duplicate check: against 0 earlier invoices
-  claimed INR 1200000.00 | supported INR 1000000.00 | difference INR 200000.00
-  - quantity_mismatch: EXC: billed 1500.00 vs measured 1250
-      evidence: '1,500.00' (doc 2a10b70f, page 1, bbox [0.52381, 0.288477, 0.638095, 0.309858], native)
-      evidence: '1250' (doc 990c9956, page 1, cell Measurements!E7, native)
-  - amount_differs_from_supported: Claimed 1200000.00 vs supported 1000000.00 (difference 200000.00)
-      evidence: '12,00,000.00' (doc 2a10b70f, page 1, bbox [0.71373, 0.348073, 0.904206, 0.369454], native)
+> proofcell ask "Is the claimed amount supported?" --case PC-0001
+ANSWERED  [CONFIRMED_CALCULATION_DISCREPANCY]  confidence 1.00  replays 0
+
+The invoice claims INR 12,00,000.00; the measured quantities at supported rates give INR 10,00,000.00 (difference INR 2,00,000.00).
+- EXC: billed 1,500.00 vs measured 1250
+  [E1] PC-0001 invoice page 1 [0.52381, 0.288477, 0.638095, 0.309858]: 1,500.00
+  [E2] PC-0001 measurement_book page 1 Measurements!E7: 1250
 ```
 
-Status: **Phases 0-5 of the 16-phase blueprint are complete** and reproducible on a 2-core laptop
-with no GPU. See [docs/roadmap.md](docs/roadmap.md) for what comes next.
+## What was measured
 
-## Results
+Acceptance rules were written down before each test run, and failed hypotheses are reported as such.
+Details: [docs/experiments.md](docs/experiments.md).
 
-Every number below is produced by the commands in [Reproduce everything](#reproduce-everything) and
-stored in `reports/metrics/*.json`. Thresholds and design choices were made on validation data.
-
-### Phase 3: ingestion with provenance ([report](reports/phase3_ingestion_validation.md))
-
-All 200 synthetic invoice scans (nothing is trained on them) plus 35 documents for the provenance check
-(synthetic PDFs, TAT-DQA financial reports, FUNSD scans, XLSX).
-
-| Check | Result |
-|---|---|
-| Documents passing every provenance check | 35/35 |
-| Text blocks / table cells with a valid location | 995/995 / 1227/1227 |
-| OCR field accuracy on degraded invoice scans | 99.0% |
-| Scans whose every field is correct | 89.5% |
-| Same decision as on the digital original | 89.0% |
-| Scans that ABSTAIN and ask for a human check | 16 (8%) |
-| **False alarms / missed discrepancies caused by OCR** | **0 / 0** |
-| Time per scan (detector + 2 recognisers, CPU) | 4.5 s |
-
-### Phase 4: SSL-DAE and EXP-1 ([report](reports/phase4_ssl_dae_report.md))
-
-Self-supervised pre-training (515,473 parameters, 40 min on CPU, no labels): validation PSNR
-21.33 → **27.46 dB**, SSIM 0.732 → **0.925** on held-out corrupted patches.
-
-EXP-1 asks whether the denoiser helps OCR (34 test-vendor scans; 50 FUNSD test forms with real noise):
-
-| Pre-processing | Numeric recall | Field accuracy | Same decision as digital | FUNSD word F1 | s/page |
-|---|---|---|---|---|---|
-| none | 91.0% | 99.3% | 91.2% | 0.557 | 4.3 |
-| Otsu threshold | 84.4% | 81.2% | 35.3% | 0.117 | 3.7 |
-| SSL-DAE | **97.6%** | 98.3% | **94.1%** | 0.530 | 10.4 |
-
-- **vs thresholding:** better on numeric recall (+13.3 pts), field accuracy (+17.2 pts) and FUNSD
-  recall (+36.4 pts); the CER difference is not significant, so H1 is *not* supported under the
-  pre-registered rule that every metric must improve.
-- **vs no enhancement:** numeric recall +6.7 pts (significant) and more cases decided, at 2.4x the
-  time; slightly worse on real FUNSD scans (borderline). `enhance=none` stays the default and
-  `--enhance ssl_dae` is opt-in.
-- **0 unsafe decisions under every condition**: the evidence gate holds whatever the pre-processing.
-
-### Phase 5: anomaly detection on test vendors ([report](reports/phase5_anomaly_report.md))
-
-75 held-out cases from 15 vendors never seen in training, 36 of them anomalous.
-
-| Method | Precision | Recall | F1 | PR-AUC | False-positive rate |
-|---|---|---|---|---|---|
-| Rules only | 1.000 | 0.611 | 0.759 | 0.798 | 0.000 |
-| Isolation Forest | 0.587 | 0.750 | 0.659 | 0.656 | 0.487 |
-| XGBoost | 0.946 | 0.972 | 0.959 | 0.993 | 0.051 |
-| Rules + Isolation Forest | 0.673 | 0.972 | 0.795 | 0.952 | 0.436 |
-| **Rules + XGBoost** | **0.946** | **0.972** | **0.959** | **0.995** | 0.051 |
-
-Rules + XGBoost vs rules alone: F1 +0.203, 95% CI [+0.098, +0.317] (vendor-cluster bootstrap,
-2,000 resamples), McNemar p = 0.0074. Rules alone never raise a false alarm but miss every anomaly
-that is only visible against vendor history; SHAP shows which features drove each score.
-
-## Setup (Windows, Python 3.15)
-
-The virtual environment lives **outside OneDrive**: syncing thousands of package files is slow and
-can lock DLLs ([ADR-0004](docs/adr/0004-storage-outside-onedrive.md)).
-
-```powershell
-# 1. environment (uv is the installer; plain `py -3.15 -m venv` + pip also works)
-uv venv --python 3.15 $env:USERPROFILE\.venvs\proofcell-ai
-$py = "$env:USERPROFILE\.venvs\proofcell-ai\Scripts\python.exe"
-uv pip install --python $py -r requirements.lock
-uv pip install --python $py -e . --no-deps
-
-# 2. activate (once per terminal), then check the machine
-& $env:USERPROFILE\.venvs\proofcell-ai\Scripts\Activate.ps1
-proofcell info
-```
-
-If PowerShell refuses `Activate.ps1`, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once,
-or call the tools directly, e.g. `& $env:USERPROFILE\.venvs\proofcell-ai\Scripts\proofcell.exe info`.
-In VS Code the interpreter is preselected by `.vscode/settings.json`.
-
-## Reproduce everything
-
-```powershell
-proofcell reproduce          # every step below, in order (about 2 hours on a 2-core CPU)
-dvc repro                    # same pipeline via dvc.yaml; re-runs only stages whose inputs changed
-```
-
-| Step | Command | Output | Time (i3-1115G4) |
-|---|---|---|---|
-| Synthetic suite | `proofcell data generate` | `data/synthetic/` (500 cases) | 25 s |
-| Degraded scans | `proofcell data scans` | `data/derived/scans/` (200) | 2 min |
-| OCR models | `proofcell models download-ocr` | `models/ocr/` (24 MB) | 1 min |
-| Public data | `proofcell data download` | `data/raw/` (550 MB) | 20-30 min (network) |
-| Phase 2 EDA | `proofcell data eda` | `reports/phase2_eda.md` | 10 s |
-| Phase 3 validation | `proofcell validate-ingestion` | `reports/phase3_ingestion_validation.md` | 16-20 min |
-| Phase 4 training | `proofcell ssl train` | `models/ssl_dae.pt` | 40 min (time-boxed) |
-| Phase 4 export | `proofcell ssl export` | `models/ssl_dae.onnx` | 1 min |
-| Phase 4 EXP-1 | `proofcell ssl eval` | `reports/phase4_ssl_dae_report.md` | 20-24 min |
-| Phase 5 | `proofcell anomaly train --rebuild` | `reports/phase5_anomaly_report.md` | 2 min |
-
-`proofcell ssl eval --report-only` re-renders the EXP-1 report from the saved per-page results in seconds.
-
-Tests: `pytest tests/unit` (fast) and `pytest -m integration` (needs the generated data and OCR models).
+| Question | Result | Verdict |
+|---|---|---|
+| Do scanned invoices cause wrong decisions? | 200 degraded scans: 0 false alarms, 0 missed discrepancies, 8% abstentions | Safe on this suite |
+| EXP-1: does self-supervised denoising improve OCR over thresholding? | Numeric recall +13.3 points, but the character error rate does not differ reliably | H1 **not** supported |
+| EXP-2: does hybrid retrieval beat fixed-size dense retrieval? | Recall@5 +0.040 [+0.000, +0.079], MRR +0.058 [+0.027, +0.091] on 1,640 TAT-DQA questions. BM25 alone was better still | H2 supported, narrowly |
+| EXP-3: does ML find what rules cannot? | F1 0.759 for rules, 0.959 with XGBoost, on vendors never seen in training | H4 supported |
+| EXP-4: does RAG Replay reduce unsupported answers? | <!--EXP4-->Running on GitHub Actions, results follow | <!--EXP4V-->Pending |
 
 ## How it works
 
 ```mermaid
 flowchart LR
-  A[PDF / XLSX / scan] --> R[router + registry<br/>UUID5 doc_id, SHA-256 dedup]
-  R -->|native text| D[PyMuPDF + pdfplumber]
-  R -->|cells| X[openpyxl]
-  R -->|image / scanned PDF| P[deskew -> polarity -> rule removal<br/>optional SSL-DAE denoise]
-  P --> O[PP-OCRv4 on OpenVINO<br/>+ second reader]
-  D & X & O --> C[canonical JSON<br/>bbox / cell for every value]
-  C --> F[form parser<br/>header, lines, totals]
-  F --> G{evidence-integrity gate}
-  G --> RU[three-way match rules<br/>Decimal calc trace]
-  F --> FE[19 features + vendor ERP history]
-  FE --> ML[Isolation Forest + XGBoost<br/>SHAP]
-  RU & ML --> OUT[MATCH / REVIEW / ABSTAIN<br/>with evidence]
+  IN[PDF, XLSX, scan] --> ING[Ingestion<br/>box or cell for every value]
+  ING --> GATE{Evidence<br/>integrity gate}
+  GATE --> RULES[Three-way match<br/>Decimal arithmetic]
+  RULES --> ML[XGBoost + SHAP<br/>advisory]
+  ING --> IDX[Hybrid index<br/>BM25 + BGE, RRF]
+  IDX --> DRAFT[LLM draft<br/>quotes + proposed operations]
+  DRAFT --> MATH[Decimal sandbox]
+  MATH --> VER{Verify claims<br/>figures, NLI, trace}
+  VER -->|diagnosed cause| REPLAY[Targeted replay<br/>at most 2]
+  REPLAY --> IDX
+  ML --> OUT[Answer with evidence]
+  VER -->|confident| OUT
+  VER -->|not proven| ABS[Abstain, name what is missing]
+  OUT --> HUMAN[Second person decides<br/>append-only log]
 ```
 
-- **Provenance is structural.** The canonical schema rejects a value without a location.
-- **OCR is double-read.** A failed check is asserted only when two independent recognisers agree on
-  every value it uses, the row is self-consistent, and no line item is missing. Otherwise the case
-  ABSTAINs ([ADR-0005](docs/adr/0005-evidence-integrity-gate.md)).
-- **ML finds what rules cannot.** Rate spikes and near-threshold invoices are internally consistent;
-  only vendor history shows them. SHAP says which feature drove each score.
-- **SSL-DAE** learns document structure without labels (masked + degraded patch reconstruction). It
-  is evaluated as an OCR pre-processor in EXP-1, and its 256-d embedding is kept for Phase 6.
+- **Provenance is structural.** The schema rejects a value without a location.
+- **Scans are read twice** by independent recognisers. A failed check is reported only if both agree on every value involved
+  ([ADR-0005](docs/adr/0005-evidence-integrity-gate.md)).
+- **Case audits use no language model.** Free questions do, and their claims are checked one by one
+  ([ADR-0010](docs/adr/0010-rules-decide-models-explain.md)).
+- **RAG Replay repairs the cause, not the symptom.** It tells missing evidence, a passage that is too narrow, scan noise, an
+  outdated rate, wrong arithmetic and unsupported wording apart, and retries accordingly.
+- **The reviewer cannot be the requester,** and every step is written to a hash-chained log.
+
+| Ask about a document | See why an answer was tried twice |
+|---|---|
+| ![A question answered with the source row highlighted](docs/images/auditor_answer.png) | ![Execution path with the diagnosed cause of a replay](docs/images/replay_path.png) |
+
+## Run it
+
+You need Python 3.15 and [uv](https://docs.astral.sh/uv/). A two-core laptop with 8 GB of RAM and no GPU is enough.
+
+```powershell
+git clone https://github.com/aparijit05072004/proofcell-ai; cd proofcell-ai
+uv venv --python 3.15 $env:USERPROFILE\.venvs\proofcell-ai          # outside OneDrive, see ADR-0004
+& $env:USERPROFILE\.venvs\proofcell-ai\Scripts\Activate.ps1
+uv pip install -r requirements.lock; uv pip install -e . --no-deps
+
+proofcell data generate            # 500 fictional cases, 25 s
+proofcell models download-ocr      # 24 MB
+proofcell models download-text     # 600 MB: embeddings, reranker, NLI
+proofcell anomaly train --rebuild  # 2 min
+proofcell rag index                # 3 min
+
+proofcell user add you@example.com --role auditor
+proofcell user add colleague@example.com --role reviewer
+proofcell serve                    # terminal 1: API, http://localhost:8000/docs
+proofcell ui                       # terminal 2: dashboard, http://localhost:8501
+```
+
+Free questions need a language model: either [Ollama](https://ollama.com) with `ollama pull qwen2.5:1.5b`, or a free Gemini or
+Groq key in `.env` (copy `.env.example`). Without one, audits work fully and free questions abstain.
+
+**Docker:** `docker compose up --build`. **Public demo on Hugging Face Spaces and other hosts:**
+[docs/deployment.md](docs/deployment.md). **As tools for an AI assistant:** `proofcell mcp` starts a read-only MCP server on stdio.
+
+## Reproduce the results
+
+```powershell
+proofcell reproduce           # every step in order, several hours on two cores
+dvc repro                     # the same pipeline, but only stages whose inputs changed
+proofcell replay calibrate; proofcell replay eval    # EXP-4, needs Ollama; or run the workflow "exp4" on GitHub
+```
+
+| Step | Command | Output | Time (i3-1115G4) |
+|---|---|---|---|
+| Data | `proofcell data generate`, `scans`, `download`, `eda` | [phase 2 report](reports/phase2_eda.md) | 3 min + download (550 MB) |
+| Ingestion check | `proofcell validate-ingestion` | [phase 3 report](reports/phase3_ingestion_validation.md) | 16-20 min |
+| SSL-DAE | `proofcell ssl train`, `export`, `eval` | [phase 4 report](reports/phase4_ssl_dae_report.md) | about 65 min |
+| Anomaly models | `proofcell anomaly train --rebuild` | [phase 5 report](reports/phase5_anomaly_report.md) | 2 min |
+| Retrieval | `proofcell rag eval` | [phase 6 report](reports/phase6_retrieval_report.md) | long, mostly the reranker |
+| RAG Replay | `proofcell replay calibrate`, `eval` | <!--EXP4R-->pending | several hours |
+
+Tests: `pytest tests/unit` (250 tests, 3 min) and `pytest -m integration` (needs the generated data and models). CI runs both, a
+coverage gate of 80%, a retrieval regression check and a smoke test of the Docker stack.
 
 ## Repository map
 
 | Path | Contents |
 |---|---|
-| `src/proofcell/core` | config (YAML + env overrides), logging, exceptions, Decimal money + `calc()`, MLflow helper |
-| `src/proofcell/data` | synthetic generator, scan degradation, public downloads, splits, EDA |
-| `src/proofcell/ingestion` | schema, router, registry, PDF/XLSX/OCR readers, preprocessing, form parser, Phase 3 validation |
-| `src/proofcell/ssl` | SSL-DAE model, corruptions, losses, training, ONNX export, OpenVINO inference, EXP-1 |
-| `src/proofcell/anomaly` | case extraction, rules + gate, features, Isolation Forest / XGBoost, SHAP, EXP-3 |
-| `src/proofcell/eval` | metrics, vendor-cluster bootstrap, McNemar |
-| `notebooks/` | 00 quick start, 01 Colab GPU training, 02 EDA, 03 OCR walkthrough, 04 SSL results, 05 SHAP |
-| `docs/phase0/` | SRS, research hypotheses, feasibility |
-| `docs/adr/` | architecture decision records 0001-0007 |
-| `reports/` | generated reports, metrics JSON and figures |
-| `configs/base.yaml` | every tunable value; override with `PROOFCELL_<SECTION>__<KEY>` |
+| `src/proofcell/ingestion` | readers with provenance, OCR, form parser, document registry |
+| `src/proofcell/ssl` | self-supervised denoising autoencoder |
+| `src/proofcell/anomaly` | three-way match rules, integrity gate, features, Isolation Forest, XGBoost, SHAP |
+| `src/proofcell/rag` | chunking, embeddings, BM25, Qdrant index, fusion, reranking |
+| `src/proofcell/llm` | model router, prompt rendering, Decimal sandbox, response cache, token budget |
+| `src/proofcell/agents` | LangGraph workflow, claim verification, RAG Replay, MCP server |
+| `src/proofcell/api`, `ui`, `reporting` | FastAPI service, Streamlit dashboard, PDF / XLSX / DOCX reports |
+| `src/proofcell/security`, `monitoring` | PII masking, prompt-injection handling, drift alert |
+| `src/proofcell/eval` | experiments, metrics, significance tests, regression and coverage gates |
+| `configs` | every tunable value (`base.yaml`, override with `PROOFCELL_<SECTION>__<KEY>`), versioned prompts |
+| `docs` | [requirements](docs/phase0/SRS.md), [hypotheses](docs/phase0/research_hypotheses.md), [11 decision records](docs/adr), [datasets](docs/datasets.md), [security report](docs/security.md), [phase status](docs/roadmap.md), [paper](docs/paper), [design questions and answers](docs/portfolio.md) |
+| `notebooks` | quick start, Colab training, data exploration, OCR walkthrough, results |
 
-Data and models are versioned with DVC (cache outside OneDrive); MLflow runs are in `mlflow.db`
-(`mlflow ui --backend-store-uri sqlite:///mlflow.db`).
+Data and models are versioned with DVC. The DVC cache is local, so a fresh clone generates or downloads them with the commands
+above. Experiment runs are logged to MLflow (`mlflow ui --backend-store-uri sqlite:///mlflow.db`).
 
-## Limits, stated plainly
+## Limits
 
-- The audit suite is **synthetic** (fictional vendors, 50% anomaly rate, single-page invoices).
-  Results show the method works under controlled conditions, not real-world accuracy.
-- Scans are synthetic degradations of clean renders. FUNSD adds real scan noise for OCR only.
-- The SSL-DAE was trained for 40 minutes on CPU; `notebooks/01_ssl_dae_training_colab.ipynb`
-  runs the larger profile on a free T4.
-- A MATCH is a recommendation, never a payment authorisation.
+- The audit suite is **synthetic**: fictional vendors, single-page invoices, half of the cases anomalous. The results show that the
+  method works under controlled conditions, not how accurate it is on real invoices.
+- The local 1.5B model is a weak writer. Verification withholds many of its answers, and some wrong ones still get through.
+  EXP-4 measures both.
+- Hosted models are supported and covered by tests with simulated responses. They have not been evaluated with real keys.
+- A match is a recommendation, never a payment authorisation.
 
-Datasets and licences: [docs/datasets.md](docs/datasets.md).
+Code licence: [LICENSE](LICENSE). Datasets keep their own licences: [docs/datasets.md](docs/datasets.md).

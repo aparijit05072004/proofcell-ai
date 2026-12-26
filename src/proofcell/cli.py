@@ -2,7 +2,7 @@
 
     proofcell info                           environment, hardware and configuration check
     proofcell data generate|scans|download|eda
-    proofcell models download-ocr
+    proofcell models download-ocr|download-text
     proofcell ingest FILE [--enhance ...]    one document -> canonical JSON
     proofcell validate-ingestion             Phase 3 validation report
     proofcell ssl train|export|eval          Phase 4 SSL-DAE and EXP-1
@@ -14,7 +14,7 @@
     proofcell mcp                            read-only MCP server (stdio)
     proofcell user add EMAIL --role ROLE     Phase 10 accounts
     proofcell serve / proofcell ui           API on :8000, dashboard on :8501
-    proofcell reproduce                      Phases 0-5, in order
+    proofcell reproduce [--replay]           every measured step, in order
 
 Heavy libraries (torch, OpenVINO, MLflow) are imported inside the commands that need them.
 """
@@ -420,7 +420,9 @@ def cmd_reproduce(args) -> int:
     steps = [["info"], ["data", "generate"] + (["--overwrite"] if args.overwrite else []),
              ["data", "scans"] + (["--overwrite"] if args.overwrite else []), ["models", "download-ocr"],
              ["data", "download"], ["data", "eda"], ["validate-ingestion"], ["ssl", "train"], ["ssl", "export"],
-             ["ssl", "eval"], ["anomaly", "train", "--rebuild"]]
+             ["ssl", "eval"], ["anomaly", "train", "--rebuild"], ["models", "download-text"], ["rag", "index"], ["rag", "eval"]]
+    if args.replay:
+        steps += [["replay", "calibrate"], ["replay", "eval"]]
     for step in steps:
         print(f"\n=== proofcell {' '.join(step)} ===", flush=True)
         code = main(step)
@@ -518,8 +520,9 @@ def build_parser() -> argparse.ArgumentParser:
         w.add_argument("--port", type=int, default=port)
         w.set_defaults(fn=fn)
 
-    r = sub.add_parser("reproduce", help="run every Phase 0-5 step in order")
+    r = sub.add_parser("reproduce", help="run every measured step in order")
     r.add_argument("--overwrite", action="store_true")
+    r.add_argument("--replay", action="store_true", help="also EXP-4, which needs Ollama and several hours")
     r.set_defaults(fn=cmd_reproduce)
     return p
 

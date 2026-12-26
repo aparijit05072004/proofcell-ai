@@ -9,8 +9,8 @@ Every number below comes from `reports/metrics/eda.json` (re-created by `proofce
 | Degraded scans | `data/derived/scans` | 200 JPEG + JSON sidecars, 141 MB | OCR path, EXP-1 set A (pixel-aligned clean twin) | 3, 4 |
 | DocLayNet v1.2 sample | `data/raw/doclaynet` | 480 train + 120 val pages, 74 MB | SSL-DAE pre-training (no labels used) | 4 |
 | FUNSD | `data/raw/funsd` | 149 train + 50 test forms, 43 MB | OCR robustness on real noisy scans, EXP-1 set B, provenance check | 3, 4 |
-| TAT-DQA | `data/raw/tatdqa` | dev + test docs, 335 MB | Real financial PDFs for the provenance check; Phase 6 retrieval later | 3, 6 |
-| FinQA | `data/raw/finqa` | train/dev/test JSON, 99 MB | Numeric-reasoning EDA now; calculator-grounded QA in Phase 6 | 2, 6 |
+| TAT-DQA | `data/raw/tatdqa` | dev + test docs, 335 MB | Provenance check, retrieval (EXP-2), numeric answers and unanswerable questions (EXP-4). Dev calibrates, test reports | 3, 6, 9 |
+| FinQA | `data/raw/finqa` | train/dev/test JSON, 99 MB | Numeric-reasoning EDA only. TAT-DQA covers question answering, because it comes with the original PDFs | 2 |
 
 Download everything with `proofcell data download` (resumable; files are CRC/SHA-256 checked and
 recorded in each folder's `sources.json`). The raw folders and `models/ocr` are versioned with DVC
@@ -56,6 +56,18 @@ inherited from the case (train 135, val 31, test 34).
 | FUNSD | [guillaumejaume.github.io/FUNSD](https://guillaumejaume.github.io/FUNSD/) | Non-commercial research and education | Images + word annotations; the official test split is kept for EXP-1 |
 | TAT-DQA | [next-tat/TAT-DQA](https://huggingface.co/datasets/next-tat/TAT-DQA) | CC BY 4.0 | dev/test documents zipped; PDFs extracted on demand. Train docs (1.2 GB) are optional: `--tatdqa-train-docs` |
 | FinQA | [czyssrs/FinQA](https://github.com/czyssrs/FinQA) | MIT | train/dev/test JSON. Dataset text is never executed as code |
+
+## Pre-trained models
+
+| Model | Used for | Licence |
+|---|---|---|
+| PP-OCRv4 / PP-OCRv3 (PaddleOCR) | text detection and two independent readers | Apache-2.0 |
+| BAAI/bge-small-en-v1.5 | passage embeddings | MIT |
+| cross-encoder/ms-marco-MiniLM | optional reranking | Apache-2.0 |
+| cross-encoder/nli-deberta-v3-small | claim verification | Apache-2.0 |
+| Qwen2.5 1.5B Instruct | local answer drafts through Ollama | Apache-2.0 |
+
+Text models are pinned to a revision and every download is checked by SHA-256. Check the licence at the source before redistributing.
 
 Credit: Pfitzmann et al. (DocLayNet), Jaume et al. (FUNSD), Zhu et al. (TAT-DQA), Chen et al. (FinQA).
 

@@ -2,11 +2,13 @@ import io
 import json
 
 import pytest
+from pydantic import SecretStr
 from sqlalchemy import text
 
-from proofcell.api.auth import check_password, hash_password
+from proofcell.api.auth import check_password, hash_password, jwt_secret
 from proofcell.api.db import make_engine, record_event, session_factory, verify_chain
 from proofcell.core.config import get_settings
+from proofcell.core.exceptions import ConfigError
 from proofcell.monitoring.drift import drift
 from tests.unit.conftest import PASSWORD, auth
 
@@ -16,6 +18,15 @@ def test_password_hashing():
     assert check_password(PASSWORD, h) and not check_password("wrong", h) and PASSWORD not in h
     with pytest.raises(ValueError):
         hash_password("short")
+
+
+@pytest.mark.parametrize(("env", "secret"), [("production", ""), ("production", "too short"), ("development", "too short")])
+def test_production_needs_a_real_jwt_secret(monkeypatch, env, secret):
+    s = get_settings().model_copy(deep=True)
+    s.app_env, s.api.jwt_secret = env, SecretStr(secret)
+    monkeypatch.setattr("proofcell.api.auth.get_settings", lambda: s)
+    with pytest.raises(ConfigError):
+        jwt_secret.__wrapped__()  # without the cache
 
 
 def test_everything_but_health_needs_a_token(ctx):
