@@ -69,7 +69,7 @@ class NoVerification(ReplayEngine):
     def __init__(self):
         super().__init__(Calibration(), None, Path("does-not-exist"))
 
-    def judge(self, claims, hits, retry, max_retries, evidence_found=True, page_text="") -> Verdict:
+    def judge(self, claims, hits, retry, max_retries, evidence_found=True, page_text="", writer=None) -> Verdict:
         ok = bool(claims) and evidence_found and not any(UNRESOLVED in c.text for c in claims)
         return Verdict(claims, [0.0, 0.0, 0.0], float(ok), "answer" if ok else "abstain", None if ok else "MISSING_EVIDENCE")
 
@@ -301,7 +301,8 @@ def calibrate(s: Settings, limit: int | None = None, shard: str | None = None) -
             draft = " ".join(c["text"] for c in v.get("claims", []))
             ok = q["answerable"] and is_correct(draft, Decimal(q["gold"]), q["question"])
             rows.add(q | {"features": list(v["features"].values()), "asserted": released and not REFUSAL.search(draft), "correct": ok,
-                          "draft": draft, "seconds": sum(m["seconds"] for m in r["llm"])})
+                          "draft": draft, "writer": next((m["model"] for m in r["llm"] if m["role"] == "reason"), None),
+                          "seconds": sum(m["seconds"] for m in r["llm"])})
             log.info(f"dev {n}/{len(questions)} answerable={q['answerable']} asserted={released} correct={ok}: {draft[:90]}")
     index.close()
     if shard:
@@ -320,7 +321,11 @@ def calibrate(s: Settings, limit: int | None = None, shard: str | None = None) -
     low = WRONG_ANSWER_COST / (1 + WRONG_ANSWER_COST)
     cal = Calibration([round(float(v), 4) for v in w], round(bias, 4), round(temperature, 4), 0.80, round(low, 4),
                       f"TAT-DQA dev + synthetic train, {len(fit)} asserted drafts")
-    cal.save(folder / "calibration.json")
+    writers = Counter(r.get("writer") or s.llm.roles["reason"][0] for r in used)
+    if len(writers) > 1:
+        raise SystemExit(f"The dev answers come from different writers: {dict(writers)}. Remove {rows.path} and start again.")
+    writer = next(iter(writers))
+    cal.save(folder / "calibration.json", writer)
     curve = [{"threshold": t, "released": int((p >= t).sum()), "wrong_share": round(float(1 - y[p >= t].mean()), 4) if (p >= t).any()
               else None} for t in (0.0, 0.4, 0.5, 0.6, 0.6667, 0.7, 0.8)]
     out = {"questions": len(used), "asserted": len(fit), "asserted_correct": int(y.sum()), "weights": cal.weights, "bias": cal.bias,
@@ -328,7 +333,7 @@ def calibrate(s: Settings, limit: int | None = None, shard: str | None = None) -
            "high": cal.high, "low": cal.low, "cv_auroc": round(float(roc_auc_score(y, p)), 4),
            "cv_ece": round(ece(p, y), 4), "cv_brier": round(float(np.mean((p - y) ** 2)), 4),
            "brier_of_base_rate": round(float(y.mean() * (1 - y.mean())), 4), "cv_release_curve": curve, "trace_model": trace_stats,
-           "writer": s.llm.roles["reason"]}
+           "writer": writer}
     if limit is None:
         (s.paths.reports_dir / "metrics" / "replay_calibration.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
         with mlflow_run("replay_calibration", "tatdqa_dev") as run:
@@ -377,8 +382,8 @@ def grade(row: dict, q: dict) -> dict:
 
 def run_exp4(s: Settings, limit: int | None = None, shard: str | None = None) -> dict:
     """`shard` = "2/4" answers every fourth question only and writes no report; its JSONL file can be merged later."""
-    if not (s.paths.models_dir / "replay" / "calibration.json").exists():
-        raise SystemExit("Run `proofcell replay calibrate` first")
+    if not set(s.llm.roles["reason"]) & set(Calibration.load_all(s.paths.models_dir / "replay" / "calibration.json")):
+        raise SystemExit("No calibration for this writer. Run `proofcell replay calibrate` first")
     index, _, questions = prepare(s, "test")
     router = Router(s)
     full = AuditGraph(index, router, settings=s)

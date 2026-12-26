@@ -1,0 +1,38 @@
+{
+  "ollama:qwen2.5:1.5b": {
+    "weights": [
+      0.1084,
+      3.0358,
+      0.5984
+    ],
+    "bias": -3.8042,
+    "temperature": 0.9956,
+    "high": 0.8,
+    "low": 0.6667,
+    "source": "TAT-DQA dev + synthetic train, 194 asserted drafts"
+  },
+  "ollama:qwen2.5:3b": {
+    "weights": [
+      0.4984,
+      3.0304,
+      0.5159
+    ],
+    "bias": -3.8731,
+    "temperature": 1.1175,
+    "high": 0.8,
+    "low": 0.6667,
+    "source": "TAT-DQA dev + synthetic train, 152 asserted drafts"
+  },
+  "ollama:qwen2.5:7b": {
+    "weights": [
+      0.4789,
+      0.8812,
+      0.3608
+    ],
+    "bias": -1.0185,
+    "temperature": 0.9693,
+    "high": 0.8,
+    "low": 0.6667,
+    "source": "TAT-DQA dev + synthetic train, 129 asserted drafts"
+  }
+}

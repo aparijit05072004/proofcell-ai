@@ -63,9 +63,9 @@ flowchart LR
   outdated rate, wrong arithmetic, the wrong operation and unsupported wording apart, and retries accordingly.
 - **The reviewer cannot be the requester,** and every step is written to a hash-chained log.
 
-| Ask about a document | See why an answer was tried twice |
+| A draft that is too uncertain is withheld and marked | See why an answer was tried again |
 |---|---|
-| ![A question answered with the source row highlighted](docs/images/auditor_answer.png) | ![Execution path with the diagnosed cause of a replay](docs/images/replay_path.png) |
+| ![A withheld draft next to its highlighted source page](docs/images/auditor_answer.png) | ![Execution path with the diagnosed cause of a replay](docs/images/replay_path.png) |
 
 ## Run it
 
@@ -90,7 +90,8 @@ proofcell ui                       # terminal 2: dashboard, http://localhost:850
 ```
 
 Free questions need a language model: either [Ollama](https://ollama.com) with `ollama pull qwen2.5:1.5b`, or a free Gemini or
-Groq key in `.env` (copy `.env.example`). Without one, audits work fully and free questions abstain.
+Groq key in `.env` (copy `.env.example`). Without one, audits work fully and free questions abstain. The 1.5B model fits into 8 GB,
+but its answers are always shown as withheld drafts. With 16 GB, [use `qwen2.5:7b`](docs/deployment.md#docker-compose).
 
 **Docker:** `docker compose up --build`. **Public demo on Hugging Face Spaces and other hosts:**
 [docs/deployment.md](docs/deployment.md). **As tools for an AI assistant:** `proofcell mcp` starts a read-only MCP server on stdio.

@@ -277,7 +277,8 @@ class AuditGraph:
         critic = self._critic(st, claims, chunks)
         page = "\n".join(c.text for c in self.index.chunks if c.parent_id in {x.parent_id for x in chunks}) if self.index else ""
         v = self.replay_engine.judge(claims, st["hits"], st["retry_count"], st["max_retries"],
-                                     st["evidence_found"] and critic.get("verdict") != "contradicted", page)
+                                     st["evidence_found"] and critic.get("verdict") != "contradicted", page,
+                                     next((m["model"] for m in reversed(st.get("llm", [])) if m["role"] == "reason"), None))
         if "a language model" in " ".join(st.get("missing") or []):
             v.action = "abstain"  # searching again cannot replace a missing model
         verdict = {**v.to_dict(), "critic": critic}
@@ -327,7 +328,11 @@ class AuditGraph:
         cause = st["verdict"].get("cause") or "MISSING_EVIDENCE"
         missing = list(st.get("missing") or []) or [CAUSES[cause]]
         audit: CaseAudit | None = st.get("audit")
+        # Every figure was found, only the calibrated confidence is too low: a person may see the draft, marked as withheld.
+        checked = (st["verdict"].get("features") or {}).get("numbers_verified") == 1.0 and st.get("evidence_found") \
+            and (st["verdict"].get("critic") or {}).get("verdict") != "contradicted"
         return {"status": "ABSTAINED", "answer": ABSTAIN_TEXT, "missing": missing, "classification": "INSUFFICIENT_EVIDENCE",
+                "withheld_draft": st["draft"] if checked else None,
                 "citations": self._citations(st, audit), "hitl_status": "PENDING_HUMAN_REVIEW", "_detail": {"cause": cause}}
 
     def _report(self, st: AuditState) -> dict:
@@ -366,7 +371,7 @@ class AuditGraph:
         audit: CaseAudit | None = out.get("audit")
         warnings = [{"doc_id": h.chunk.doc_id, "text": t} for h in out.get("hits", []) for t in injection_hits(h.chunk.text)]
         result = {k: out.get(k) for k in ("query", "case_id", "intent", "status", "classification", "answer", "confidence",
-                                          "citations", "missing", "hitl_status", "verdict", "llm", "trace")}
+                                          "citations", "missing", "withheld_draft", "hitl_status", "verdict", "llm", "trace")}
         result |= {"replay_count": out.get("retry_count", 0), "injection_warnings": warnings,
                    "calculations": [c.model_dump() for c in out.get("calculations", [])],
                    "supplement_search": out.get("supplement_search"), "visual": out.get("visual"),

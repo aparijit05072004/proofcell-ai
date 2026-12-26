@@ -116,6 +116,29 @@ def test_unsourced_figure_is_never_released_even_with_high_confidence():
     assert (v.action, v.confidence > 0.9) == ("abstain", True)
 
 
+def test_each_writer_is_judged_by_its_own_calibration(tmp_path):
+    path = tmp_path / "calibration.json"
+    Calibration(weights=[0, 0, 0], bias=5, source="strong").save(path, "ollama:strong")
+    Calibration(weights=[0, 0, 0], bias=-5, source="weak").save(path, "ollama:weak")
+    engine, claim = ReplayEngine(folder=tmp_path), [Claim("9", [0], True, [], 0.99)]
+    verdicts = {w: engine.judge(claim, [hit()], 2, 2, writer=f"ollama:{w}") for w in ("strong", "weak", "unknown")}
+    assert (verdicts["strong"].action, verdicts["weak"].action) == ("answer", "abstain")
+    assert verdicts["unknown"].to_dict()["calibration"] == "defaults (not calibrated)"
+
+
+def test_a_checked_but_uncertain_draft_is_withheld_not_lost():
+    strict = Calibration(weights=[0, 0, 0], bias=-5)
+
+    def run(answer):
+        g = graph(ScriptedLLM(reply(answer)))
+        g.replay_engine = ReplayEngine(strict, None)
+        return g.run("What were the Americas assets in 2019?", max_retries=0)
+
+    r = run("Americas assets were 196.9 in 2019.")
+    assert (r["status"], "196.9" in r["answer"], r["withheld_draft"]) == ("ABSTAINED", False, "Americas assets were 196.9 in 2019.")
+    assert run("Americas assets were 777 in 2019.")["withheld_draft"] is None  # an invented figure is never shown
+
+
 def test_unresolved_reference_counts_as_an_unsupported_figure():
     c = verify_claims([("Revenue changed by (calculation failed).", [0])], [chunk_for(TABLE)], [], "", agree)[0]
     assert not c.numbers_ok and diagnose([c], [Hit(chunk_for(TABLE), 1.0)], True, TABLE) == "ARITHMETIC_ERROR"

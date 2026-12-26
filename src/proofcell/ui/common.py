@@ -112,5 +112,10 @@ def show_result(audit: dict) -> None:
     st.text(audit["answer"])
     for m in audit["result"].get("missing") or []:
         st.markdown(f"- Needed: {m}")
+    draft, v = audit["result"].get("withheld_draft"), audit["result"].get("verdict") or {}
+    if draft:
+        st.warning(f"Withheld draft. Its figures are in the evidence, but the confidence of {audit['confidence']:.2f} is below the "
+                   f"{v['release_at']:.2f} needed for an answer. Compare it with the cited page before you use it.")
+        st.text(draft)
     if audit["result"].get("injection_warnings"):
         st.warning("A cited document contains text that looks like instructions to the system. It was treated as data only.")

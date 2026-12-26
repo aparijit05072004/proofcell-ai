@@ -23,6 +23,10 @@ API key, start a local model with `docker compose --profile local-llm up` and
 `docker compose exec ollama ollama pull qwen2.5:1.5b`. To use an Ollama that already runs on the host, set
 `OLLAMA_URL=http://host.docker.internal:11434`.
 
+On a machine with 16 GB of memory or more, pull `qwen2.5:7b` instead and set
+`PROOFCELL_LLM__ROLES__REASON='["ollama:qwen2.5:7b"]'`. On development questions it was right almost twice as often as the
+1.5B model, and it is the only measured local writer whose answers can pass the release threshold.
+
 Both ports are bound to localhost. Put a TLS reverse proxy in front before anyone else connects, and set
 `PROOFCELL_APP_ENV=production`, which refuses to start without a proper JWT secret.
 

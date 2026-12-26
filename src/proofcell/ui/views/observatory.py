@@ -43,6 +43,8 @@ def render() -> None:
             st.write(f"Decided by {v['basis']} ({v['recomputed']} calculations).")
         else:
             st.write("No claim passed far enough to be scored.")
+        if v.get("calibration"):
+            st.caption(f"Confidence calibrated on: {v['calibration']}. An answer needs at least {v['release_at']:.2f}.")
         if v.get("cause"):
             st.markdown(f"Diagnosis: **{v['cause'].replace('_', ' ').lower()}**. {v.get('cause_detail') or ''}")
         if v.get("critic"):

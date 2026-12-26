@@ -340,6 +340,8 @@ def cmd_ask(args) -> int:
     print(f"{r['status']}  [{r['classification']}]  confidence {r['confidence']:.2f}  replays {r['replay_count']}\n\n{r['answer']}")
     for m in r["missing"] or []:
         print(f"  needs: {m}")
+    if r["withheld_draft"]:
+        print(f"\nWithheld draft, below the confidence needed ({r['verdict']['release_at']:.2f}); check it yourself: {r['withheld_draft']}")
     for c in r["citations"]:
         print(f"  [{c['ref']}] {c['case_id']} {c['doc_type']} page {c['page']} {c.get('cells') or c.get('bbox')}: "
               + " ".join(c["text"].split())[:100])

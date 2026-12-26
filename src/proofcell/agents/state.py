@@ -40,5 +40,6 @@ class AuditState(TypedDict, total=False):
     confidence: float
     citations: list[dict]
     missing: list[str]
+    withheld_draft: str | None
     hitl_status: str
     trace: Annotated[list[dict], operator.add]  # append-only execution trace

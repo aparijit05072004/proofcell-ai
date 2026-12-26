@@ -40,20 +40,22 @@ class Calibration:
     bias: float = -3.0
     temperature: float = 1.0
     high: float = 0.80
-    low: float = 0.40
+    low: float = 0.6667  # break-even when a wrong figure costs twice what a correct one earns (ADR-0011)
     source: str = "defaults (not calibrated)"
 
     def confidence(self, x: np.ndarray) -> np.ndarray:
         z = (np.atleast_2d(x) @ np.asarray(self.weights) + self.bias) / self.temperature
         return 1.0 / (1.0 + np.exp(-np.clip(z, -30, 30)))
 
-    def save(self, path: Path) -> None:
+    def save(self, path: Path, writer: str) -> None:
+        """One file holds the calibration of every measured writer, because a confidence is only valid for the model it was fitted on."""
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(asdict(self), indent=2), encoding="utf-8")
+        known = {w: asdict(c) for w, c in self.load_all(path).items()} | {writer: asdict(self)}
+        path.write_text(json.dumps(dict(sorted(known.items())), indent=2) + "\n", encoding="utf-8", newline="\n")
 
     @classmethod
-    def load(cls, path: Path) -> Calibration:
-        return cls(**json.loads(path.read_text(encoding="utf-8"))) if path.exists() else cls()
+    def load_all(cls, path: Path) -> dict[str, Calibration]:
+        return {w: cls(**c) for w, c in json.loads(path.read_text(encoding="utf-8")).items()} if path.exists() else {}
 
 
 @dataclass
@@ -63,9 +65,12 @@ class Verdict:
     confidence: float
     action: str  # answer | replay | abstain
     cause: str | None = None
+    calibration: Calibration | None = None
 
     def to_dict(self) -> dict:
         return {"claims": [c.to_dict() for c in self.claims], "confidence": round(self.confidence, 4), "action": self.action,
+                "release_at": self.calibration.low if self.calibration else None,
+                "calibration": self.calibration.source if self.calibration else None,
                 "cause": self.cause, "cause_detail": CAUSES.get(self.cause or ""),
                 "features": dict(zip(("mean_entailment", "numbers_verified", "trace_score"),
                                      [round(f, 4) for f in self.features], strict=True))}
@@ -74,9 +79,13 @@ class Verdict:
 class ReplayEngine:
     def __init__(self, calibration: Calibration | None = None, trace_model: TraceModel | None = None, folder: Path | None = None):
         folder = folder or get_settings().paths.models_dir / "replay"
-        self.cal = calibration or Calibration.load(folder / "calibration.json")
+        self.fixed = calibration
+        self.by_writer = {} if calibration else Calibration.load_all(folder / "calibration.json")
         path = folder / "trace_autoencoder.json"
         self.trace = trace_model or (TraceModel.load(path) if path.exists() else None)
+
+    def calibration_for(self, writer: str | None) -> Calibration:
+        return self.fixed or self.by_writer.get(writer or "") or Calibration()
 
     def features(self, claims: list[Claim], hits: list[Hit]) -> list[float]:
         nli = float(np.mean([c.entailment for c in claims])) if claims else 0.0
@@ -85,19 +94,20 @@ class ReplayEngine:
         return [nli, numbers, trace]
 
     def judge(self, claims: list[Claim], hits: list[Hit], retry: int, max_retries: int, evidence_found: bool = True,
-              page_text: str = "") -> Verdict:
+              page_text: str = "", writer: str | None = None) -> Verdict:
+        cal = self.calibration_for(writer)
         x = self.features(claims, hits)
-        conf = float(self.cal.confidence(np.array(x))[0]) if evidence_found and claims else 0.0
+        conf = float(cal.confidence(np.array(x))[0]) if evidence_found and claims else 0.0
         # A figure without a source is never released, whatever the blended score says.
         hard_fail = not evidence_found or not claims or x[1] == 0.0
-        if conf >= self.cal.high and not hard_fail:
-            return Verdict(claims, x, conf, "answer")
+        if conf >= cal.high and not hard_fail:
+            return Verdict(claims, x, conf, "answer", None, cal)
         cause = diagnose(claims, hits, evidence_found, page_text)
         if retry < max_retries:
-            return Verdict(claims, x, conf, "replay", cause)
-        if conf >= self.cal.low and not hard_fail:  # plausible but unproven: shown as such, for a person to check
-            return Verdict(claims, x, conf, "answer", cause)
-        return Verdict(claims, x, conf, "abstain", cause)
+            return Verdict(claims, x, conf, "replay", cause, cal)
+        if conf >= cal.low and not hard_fail:  # plausible but unproven: shown as such, for a person to check
+            return Verdict(claims, x, conf, "answer", cause, cal)
+        return Verdict(claims, x, conf, "abstain", cause, cal)
 
 
 def diagnose(claims: list[Claim], hits: list[Hit], evidence_found: bool, page_text: str = "") -> str:
