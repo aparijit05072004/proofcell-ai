@@ -30,3 +30,8 @@ models/rag/
 data/raw/tatdqa/docs/
 data/processed/invoice_ledger.json
 *.partial
+
+# Application state (uploads, accounts, audits, model responses) is private and never versioned
+data/uploads/
+data/*.db
+data/*.db-*
