@@ -87,7 +87,7 @@ def test_critic_comes_from_another_family():
     router = make_router({"critic": ["a:qwen2.5:3b", "a:llama3.2:1b"]}, {"a": FakeClient(['{"value": 1}'])})
     assert router.ask("critic", "s", "u", Out, exclude_family="qwen").model == "a:llama3.2:1b"
     assert family("deepseek-r1-distill-llama-70b") == "deepseek"
-    assert family("gemini:gemini-2.5-flash") == "gemini"
+    assert family("gemini:gemini-3.8-flash") == "gemini"
 
 
 def test_budget_blocks_external_providers_only():
@@ -123,7 +123,7 @@ def test_gemini_key_is_sent_in_a_header_never_in_the_url():
         return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "hi"}]}}],
                                          "usageMetadata": {"promptTokenCount": 4, "candidatesTokenCount": 1}})
 
-    r = GeminiClient("secret-key", transport=httpx.MockTransport(handler)).complete("gemini-2.5-flash", "s", "u", {"type": "object"})
+    r = GeminiClient("secret-key", transport=httpx.MockTransport(handler)).complete("gemini-3.8-flash", "s", "u", {"type": "object"})
     assert (r.text, r.tokens_in) == ("hi", 4)
     assert seen["key"] == "secret-key" and "secret" not in seen["url"]
     assert seen["body"]["generationConfig"]["responseMimeType"] == "application/json"
@@ -132,7 +132,7 @@ def test_gemini_key_is_sent_in_a_header_never_in_the_url():
 def test_provider_errors_do_not_leak_the_prompt():
     transport = httpx.MockTransport(lambda r: httpx.Response(400, text="your prompt was: CONFIDENTIAL"))
     with pytest.raises(LLMError) as e:
-        GroqClient("k", transport=transport).complete("llama-3.3-70b-versatile", "s", "CONFIDENTIAL")
+        GroqClient("k", transport=transport).complete("openai/gpt-oss-120b", "s", "CONFIDENTIAL")
     assert "CONFIDENTIAL" not in str(e.value)
 
 

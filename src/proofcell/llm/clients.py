@@ -95,6 +95,8 @@ class GroqClient(_Client):
             raise LLMError("groq: images are not routed here")
         body: dict = {"model": model, "temperature": 0, "max_tokens": max_tokens,
                       "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
+        if "gpt-oss" in model:  # a reasoning model: its hidden reasoning is paid from the same output limit
+            body |= {"reasoning_effort": "low", "max_tokens": max_tokens + 1000}
         if schema:
             body["response_format"] = {"type": "json_object"}
         data, sec = self._post(f"{self.base_url}/chat/completions", body, {"Authorization": f"Bearer {self._key}"})
