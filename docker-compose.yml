@@ -6,7 +6,9 @@ services:
   api:
     build: { context: ., target: app }
     image: proofcell-ai:app
-    env_file: { path: .env, required: false }
+    env_file:
+      - path: .env
+        required: false
     environment:
       PROOFCELL_API__JWT_SECRET: ${PROOFCELL_API__JWT_SECRET:?set it in .env, see .env.example}
       PROOFCELL_LLM__OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}
