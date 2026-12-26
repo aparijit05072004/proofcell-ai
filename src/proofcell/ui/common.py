@@ -74,10 +74,12 @@ def decision_form(audit: dict) -> None:
         return
     with st.form(f"decide_{audit['audit_id']}"):
         notes = st.text_area("Reviewer notes (required)", placeholder="What did you check, and why this decision?")
-        a, b, c = st.columns(3)
-        picked = ("APPROVED" if a.form_submit_button("Approve finding", type="primary", disabled=audit["status"] == "ABSTAINED") else
-                  "REJECTED" if b.form_submit_button("Reject finding") else
-                  "NEEDS_MORE_EVIDENCE" if c.form_submit_button("Ask for evidence") else None)
+        row = st.container(horizontal=True)
+        clicked = {  # every button is drawn before any is read, so none vanishes after a click
+            "APPROVED": row.form_submit_button("Approve finding", type="primary", disabled=audit["status"] == "ABSTAINED"),
+            "REJECTED": row.form_submit_button("Reject finding"),
+            "NEEDS_MORE_EVIDENCE": row.form_submit_button("Ask for evidence")}
+        picked = next((decision for decision, hit in clicked.items() if hit), None)
     if picked and guarded(api().decide, audit["audit_id"], picked, notes):
         fresh = guarded(api().get, f"/audit/{audit['audit_id']}")
         for key in ("audit", "board_audit"):  # both workspaces may be showing this audit

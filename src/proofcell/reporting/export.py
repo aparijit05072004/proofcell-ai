@@ -5,7 +5,7 @@ from __future__ import annotations
 import io
 from xml.sax.saxutils import escape
 
-from proofcell.core.money import format_inr
+from proofcell.core.money import format_inr, group_amounts
 
 MIME = {"pdf": "application/pdf", "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
@@ -29,12 +29,12 @@ def content(row, reviewer: str | None) -> dict:
                     ("Difference", _money(f.get("difference_inr")))]
     decision = [("Human decision", row.hitl_status.replace("_", " ").capitalize()), ("Reviewer", reviewer or "-"),
                 ("Notes", row.reviewer_notes or "-")]
-    findings = [[x["code"].replace("_", " "), x["detail"]] for x in f.get("reasons", [])]
+    findings = [[x["code"].replace("_", " "), group_amounts(x["detail"])] for x in f.get("reasons", [])]
     findings += [[x["code"].replace("_", " ") + " (not confirmed)", x.get("why_unverified", x["detail"])]
                  for x in f.get("unverified", [])]
-    lines = [[x.get("item_code", ""), x.get("measured_qty", "-"), x.get("billed_qty", ""), x.get("supported_rate", "-"),
-              x.get("billed_rate", ""), x.get("amount", "")] for x in f.get("lines", [])]
-    evidence = [[c["ref"], c.get("doc_type", ""), c["doc_id"][:8], str(c["page"]),
+    lines = [[x.get("item_code", ""), *(group_amounts(str(x[k])) if x.get(k) not in (None, "") else "-" for k in
+              ("measured_qty", "billed_qty", "supported_rate", "billed_rate", "amount"))] for x in f.get("lines", [])]
+    evidence = [[c["ref"], c.get("doc_type", "").replace("_", " "), c["doc_id"][:8], str(c["page"]),
                  c.get("cells") or (", ".join(f"{v:.3f}" for v in c["bbox"]) if c.get("bbox") else "-"), c["text"][:180]]
                 for c in r.get("citations", [])]
     calcs = [[c["operation"], " ; ".join(c["operands"])[:160], c["result"]] for c in r.get("calculations", [])]

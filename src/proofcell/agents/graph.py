@@ -27,7 +27,7 @@ from proofcell.agents.verify import UNRESOLVED, split_claims, verify_claims
 from proofcell.core.config import Settings, get_settings
 from proofcell.core.exceptions import EvidenceError
 from proofcell.core.logger import get_logger
-from proofcell.core.money import format_inr
+from proofcell.core.money import format_inr, group_amounts
 from proofcell.llm.math_sandbox import CalcCall, CalcResult, execute
 from proofcell.llm.router import LLMUnavailableError, Router, render
 from proofcell.rag.chunker import Chunk
@@ -422,13 +422,13 @@ def case_narrative(audit: CaseAudit, supplement: dict | None = None) -> str:
     if f.claimed_inr and f.supported_inr:
         lines.append(f"The invoice claims INR {format_inr(f.claimed_inr)}; the measured quantities at supported rates give "
                      f"INR {format_inr(f.supported_inr)} (difference INR {format_inr(f.difference_inr)}).")
-    lines += [f"- {r['detail']}" for r in f.reasons]
+    lines += [f"- {group_amounts(r['detail'])}" for r in f.reasons]
     if supplement is not None:
         lines.append("A supplementary rate agreement for this work order was found; check that it covers the billed item and date."
                      if supplement["found"] else "No supplementary rate agreement for this work order exists in the document store.")
     a = audit.anomaly
     if a.get("flag"):
-        top = ", ".join(c["feature"] for c in a.get("shap", [])[:3])
+        top = ", ".join([f"{c['feature']} = {c['value']}" for c in a.get("shap", []) if c["shap"] > 0][:3])  # only what raised the score
         lines.append(f"The anomaly model scores this invoice {a['xgb_probability']:.2f} (threshold {a['threshold']:.2f})"
                      + (f", driven by {top}." if top else ".") + " This is advisory, not proof.")
     if audit.classification == "NO_DISCREPANCY":

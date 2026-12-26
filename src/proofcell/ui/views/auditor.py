@@ -20,7 +20,9 @@ def render() -> None:
             scan = st.checkbox("Use the scanned invoice (OCR)", help="Only some cases have a scan.")
         elif scope == "My uploads":
             names = {f"{d['filename']} ({d['doc_id'][:8]})": d["doc_id"] for d in docs}
-            ids = [names[n] for n in st.multiselect("Documents", list(names))]
+            newest = {d["doc_type"]: d["doc_id"] for d in sorted(docs, key=lambda d: d["created_at"])}  # one audit set
+            preset = [n for n, i in names.items() if i in newest.values()]
+            ids = [names[n] for n in st.multiselect("Documents", list(names), preset, help="The newest of each kind is preselected.")]
         with st.form("ask"):
             question = st.text_area("Question", "Audit this case: is the claimed amount supported by the evidence?")
             asked = st.form_submit_button("Ask", type="primary")
@@ -35,11 +37,12 @@ def render() -> None:
             st.divider()
             st.caption(audit["query_text"])
             show_result(audit)
-            good, bad, _ = st.columns([1, 1, 3])
-            if good.button("Helpful"):
+            row = st.container(horizontal=True)
+            good, bad = row.button("Helpful"), row.button("Not helpful")
+            if good:
                 guarded(api().feedback, audit["audit_id"], True)
                 st.toast("Thank you, feedback recorded")
-            if bad.button("Not helpful"):
+            if bad:
                 guarded(api().feedback, audit["audit_id"], False)
                 st.toast("Thank you, feedback recorded")
             st.subheader("Human decision")

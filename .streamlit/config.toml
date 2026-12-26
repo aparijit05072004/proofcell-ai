@@ -7,3 +7,9 @@ font = "sans serif"
 
 [browser]
 gatherUsageStats = false
+
+[server]
+maxUploadSize = 20  # MB, same as api.max_upload_mb
+
+[client]
+toolbarMode = "viewer"

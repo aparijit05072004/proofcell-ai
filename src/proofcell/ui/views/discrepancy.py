@@ -1,10 +1,16 @@
 from __future__ import annotations
 
+import pandas as pd
 import streamlit as st
 
-from proofcell.core.money import format_inr
+from proofcell.core.money import format_inr, group_amounts
 from proofcell.ui.charts import three_way_table
 from proofcell.ui.common import api, badge, decision_form, evidence_viewer, guarded
+
+
+def _figure(v: float) -> str:
+    """Indian grouping, but never rounded: a quantity may carry more than two decimals."""
+    return "not verified" if pd.isna(v) else format_inr(str(v)) if round(v, 2) == v else str(v)
 
 
 def render() -> None:
@@ -28,13 +34,13 @@ def render() -> None:
         col.metric(title, f"₹ {format_inr(f[key])}" if f[key] is not None else "not verified")
     table = three_way_table(f["lines"])
     if not table.empty:
-        money = {c: st.column_config.NumberColumn(format="%.2f") for c in table.columns if c != "Item"}
-        st.dataframe(table, hide_index=True, width="stretch", column_config=money)
+        figures = [c for c in table.columns if c != "Item"]
+        st.dataframe(table.style.format(_figure, subset=figures), hide_index=True, width="stretch")
     left, right = st.columns([5, 6], gap="large")
     with left:
         st.subheader("Checks that failed")
         for x in f["reasons"]:
-            st.markdown(f"- **{x['code'].replace('_', ' ')}**: {x['detail']}")
+            st.markdown(f"- **{x['code'].replace('_', ' ')}**: {group_amounts(x['detail'])}")
         for x in f["unverified"]:
             st.markdown(f"- {x['code'].replace('_', ' ')} (withheld): {x['why_unverified']}")
         for x in f["missing"]:

@@ -52,3 +52,14 @@ def test_server_over_the_protocol(settings):
     assert names == {"erp_vendor_history", "erp_sql", "list_case_documents", "read_case_document"}
     assert "invoice.pdf" in str(files.content) and "untrusted" in str(doc.content).lower()
     assert bad == [True, True]
+
+
+def test_a_refusal_tells_the_client_why(settings):
+    from mcp import Client
+
+    async def run():
+        async with Client(create_server(settings)) as c:
+            return await c.call_tool("erp_sql", {"query": "DELETE FROM erp_history"})
+
+    out = asyncio.run(run())
+    assert out.is_error and "Query rejected" in out.content[0].text

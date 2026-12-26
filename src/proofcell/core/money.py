@@ -58,6 +58,11 @@ def paise(value: Decimal) -> Decimal:
     return value.quantize(PAISE, rounding=ROUND_HALF_UP)
 
 
+def group_amounts(text: str) -> str:
+    """Indian grouping for every plain decimal in a sentence; ids, dates and integers stay as they are."""
+    return re.sub(r"(?<![\w.,/-])\d{4,}\.\d{1,2}(?![\w.,/-]*\d)", lambda m: format_inr(m.group(0)), text)
+
+
 def format_inr(value: Decimal | int | str, decimals: bool = True) -> str:
     """Indian grouping: 1000000 -> '10,00,000.00'."""
     amount = paise(to_decimal(value))

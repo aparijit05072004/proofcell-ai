@@ -8,6 +8,7 @@ from proofcell.agents.rag_replay import Calibration, ReplayEngine, diagnose, rep
 from proofcell.agents.trace_model import TraceModel, trace_features
 from proofcell.agents.verify import Claim, check_numbers, numbers_in, split_claims, verify_claims
 from proofcell.core.config import get_settings
+from proofcell.core.money import group_amounts
 from proofcell.llm.clients import Reply
 from proofcell.llm.math_sandbox import CalcCall
 from proofcell.llm.router import CallStore, Router
@@ -150,6 +151,13 @@ def test_a_computed_figure_needs_a_question_that_asks_for_one():
     ("What is the difference between the original and the revised rate?", False), ("What is the claimed amount?", False)])
 def test_lookup_questions_are_not_answered_with_an_audit(query, audit):
     assert wants_audit(query) is audit
+
+
+def test_amounts_in_sentences_get_indian_grouping_but_ids_do_not():
+    assert group_amounts("Claimed 1200000.00 vs supported 1000000.00 (difference 200000.00)") == \
+        "Claimed 12,00,000.00 vs supported 10,00,000.00 (difference 2,00,000.00)"
+    same = "Invoice INV-2026-0001 of 28-04-2026 already used; 1250 units, 1,500.00 billed"
+    assert group_amounts(same) == same
 
 
 def test_trace_model_flags_flat_retrieval():
