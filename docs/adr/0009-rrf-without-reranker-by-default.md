@@ -6,3 +6,4 @@
 * **Consequences:**
   * (+) Retrieval takes milliseconds, which matters because a replay searches up to three times.
   * (−) The application does not run the exact chain of the blueprint. The deviation rests on a measurement and can be reversed with one setting.
+* **Update after EXP-2 (test):** the result held. Reranking changed Recall@5 by −0.018 (95% CI −0.040 to +0.006) and MRR by +0.003 (−0.015 to +0.022). BM25 alone scored highest across the whole corpus. This was seen only on test, so it does not change the default; it is a hypothesis for the next dev study.

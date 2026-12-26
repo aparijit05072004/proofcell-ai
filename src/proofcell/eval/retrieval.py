@@ -239,11 +239,18 @@ What the cross-encoder adds on top of RRF:
 
 {_diffs(r['document']['proposed_minus_baseline'])}
 
-A report excerpt is one to three pages, so this setting saturates quickly. Reranking time is understated here, because
+A report excerpt is one to three pages, and the fixed chunker cuts it into {c['fixed']['chunks_per_report']} chunks on average. Its top five
+are therefore usually the whole report, and its recall is close to 1 by construction. Structure-aware chunks are smaller, so five of them
+cover less. Inside a single short report, plain large windows are the better choice for recall. Reranking time is understated here, because
 scores computed in the primary setting are reused.
 
 ## Reading the numbers
 
+- The lower bound of the Recall@5 interval is {r['corpus']['proposed_minus_baseline']['recall@5']['ci95'][0]:+.4f}. The rule is met, but only just. The MRR gain is the solid part.
+- The gain comes from BM25, not from the cross-encoder or from the chunking. With dense search alone, structure-aware chunks do
+  worse than fixed ones. BM25 alone scores highest here. That was seen only on test, so the default was not changed because of it.
+- Structure-aware chunks cover at least half of a gold block for {c['structure']['questions_with_a_covering_chunk']:.1%} of the questions, which caps their recall. They are kept
+  because their tight boxes and table rows make precise citations possible.
 - Many TAT-DQA questions do not name the company ("What was the total revenue in 2019?"). Searching every report at
   once is then partly ambiguous, which lowers all conditions alike.
 - The application itself uses RRF without the cross-encoder. That choice was made on 150 **dev** questions before this
