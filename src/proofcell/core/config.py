@@ -31,7 +31,7 @@ class PathsConfig(BaseModel):
     models_dir: Path = Path("models")
     reports_dir: Path = Path("reports")
     logs_dir: Path = Path("logs")
-    chroma_dir: Path = Path("data/chroma_db")
+    vector_dir: Path = Path("data/vector_db")
 
     def resolved(self, root: Path) -> PathsConfig:
         return PathsConfig(**{k: (v if v.is_absolute() else root / v) for k, v in self})
@@ -94,6 +94,47 @@ class AnomalyConfig(BaseModel):
     bootstrap_resamples: int = 2000
 
 
+class RagConfig(BaseModel):
+    chunk_tokens: int = 400
+    chunk_overlap: int = 60
+    dense_top_k: int = 20
+    bm25_top_k: int = 20
+    rrf_k: int = 60
+    rerank_candidates: int = 15
+    final_k: int = 5
+    mode: str = "rrf"  # dense | bm25 | rrf | rerank
+
+
+class LLMConfig(BaseModel):
+    roles: dict[str, list[str]] = Field(default_factory=dict)  # role -> ["provider:model", ...] in order of preference
+    ollama_enabled: bool = True
+    ollama_url: str = "http://localhost:11434"
+    ollama_num_ctx: int = 4096
+    timeout_s: float = 60
+    local_timeout_s: float = 300
+    cooldown_s: float = 30
+    daily_token_budget: int = 400_000  # per external provider
+    max_output_tokens: int = 700
+
+
+class AgentsConfig(BaseModel):
+    max_retries: int = 2
+
+
+class ApiConfig(BaseModel):
+    jwt_secret: SecretStr = SecretStr("")  # PROOFCELL_API__JWT_SECRET, at least 32 characters
+    token_minutes: int = 60
+    max_upload_mb: int = 20
+    max_files: int = 12
+    four_eyes: bool = True  # whoever ran an audit cannot also decide it
+    url: str = "http://127.0.0.1:8000"
+
+
+class MonitoringConfig(BaseModel):
+    window: int = 50
+    max_similarity_drop: float = 0.15
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="PROOFCELL_",
@@ -114,6 +155,11 @@ class Settings(BaseSettings):
     ingestion: IngestionConfig = Field(default_factory=IngestionConfig)
     ssl: SSLConfig = Field(default_factory=SSLConfig)
     anomaly: AnomalyConfig = Field(default_factory=AnomalyConfig)
+    rag: RagConfig = Field(default_factory=RagConfig)
+    llm: LLMConfig = Field(default_factory=LLMConfig)
+    agents: AgentsConfig = Field(default_factory=AgentsConfig)
+    api: ApiConfig = Field(default_factory=ApiConfig)
+    monitoring: MonitoringConfig = Field(default_factory=MonitoringConfig)
     sqlite_url: str = "sqlite:///./data/proofcell.db"
     gemini_api_key: SecretStr = SecretStr("")
     groq_api_key: SecretStr = SecretStr("")

@@ -45,6 +45,10 @@ def download(url: str, dest: Path, retries: int = 6, timeout: int = 120) -> Path
                 with partial.open(mode) as f:
                     while chunk := resp.read(1 << 20):
                         f.write(chunk)
+                    written = f.tell()
+            total = resp.headers.get("Content-Length")
+            if total and written != int(total) + (have if mode == "ab" else 0):
+                raise ConnectionError(f"connection closed after {written} bytes")
             partial.replace(dest)
             return dest
         except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as exc:
@@ -171,6 +175,21 @@ def fetch_doclaynet(raw: Path, pages: int = 600, seed: int = 42,
                 log.info(f"DocLayNet {split}: {count}/{target} pages")
     _record(raw / "sources.json", "doclaynet/pages.jsonl", DLN_ROWS.split("&split")[0], meta_path, LICENCES["doclaynet"])
     return sum(1 for _ in meta_path.open(encoding="utf-8"))
+
+
+def fetch_text_models(models_dir: Path) -> None:
+    """Embedder, reranker and NLI model, pinned to exact Hugging Face revisions."""
+    from proofcell.rag.onnx_text import TEXT_MODELS
+
+    for name, (repo, revision, onnx_file, licence, digest) in TEXT_MODELS.items():
+        base = f"https://huggingface.co/{repo}/resolve/{revision}/"
+        out = models_dir / "rag" / name
+        for remote, local in (("config.json", "config.json"), ("tokenizer.json", "tokenizer.json"), (onnx_file, "model.onnx")):
+            path = download(base + remote, out / local)
+            if local == "model.onnx" and sha256(path) != digest:
+                path.unlink()
+                raise ConnectionError(f"{name}: checksum mismatch (incomplete download); run the command again")
+            _record(models_dir / "rag" / "sources.json", f"{name}/{local}", base + remote, path, licence)
 
 
 def fetch_ocr_models(models_dir: Path) -> None:

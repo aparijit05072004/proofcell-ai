@@ -1,4 +1,4 @@
-"""`proofcell` command line: one entry point for every Phase 0-5 step.
+"""`proofcell` command line: one entry point for every step.
 
     proofcell info                           environment, hardware and configuration check
     proofcell data generate|scans|download|eda
@@ -8,7 +8,13 @@
     proofcell ssl train|export|eval          Phase 4 SSL-DAE and EXP-1
     proofcell audit CASE_ID [--scan]         three-way match one case, with evidence
     proofcell anomaly train|explain          Phase 5 Isolation Forest / XGBoost / SHAP
-    proofcell reproduce                      every step above, in order
+    proofcell rag index|search|eval          Phase 6 hybrid retrieval and EXP-2
+    proofcell ask "question" [--case ID]     Phases 7-9 agent graph with RAG Replay
+    proofcell replay calibrate|eval          Phase 9 calibration and EXP-4
+    proofcell mcp                            read-only MCP server (stdio)
+    proofcell user add EMAIL --role ROLE     Phase 10 accounts
+    proofcell serve / proofcell ui           API on :8000, dashboard on :8501
+    proofcell reproduce                      Phases 0-5, in order
 
 Heavy libraries (torch, OpenVINO, MLflow) are imported inside the commands that need them.
 """
@@ -123,6 +129,11 @@ def cmd_models(args) -> int:
 
         fetch_ocr_models(s.paths.models_dir)
         print(f"OCR models in {s.paths.models_dir / 'ocr'}")
+    elif args.action == "download-text":
+        from proofcell.data.public import fetch_text_models
+
+        fetch_text_models(s.paths.models_dir)
+        print(f"Embedder, reranker and NLI model in {s.paths.models_dir / 'rag'}")
     return 0
 
 
@@ -270,6 +281,134 @@ def cmd_anomaly(args) -> int:
     return 0
 
 
+# ------------------------------------------------------------------------------------ rag
+def cmd_rag(args) -> int:
+    s = _settings()
+    if args.action == "index":
+        from proofcell.rag.index_audit import build_audit_index
+
+        index = build_audit_index(s)
+        print(f"{len(index.chunks)} chunks in {s.paths.vector_dir}")
+        index.close()
+    elif args.action == "search":
+        from proofcell.rag.retriever import HybridIndex
+
+        if not args.query:
+            print("usage: proofcell rag search \"question\" [--case PC-0001]", file=sys.stderr)
+            return 2
+        index = HybridIndex.open(s.paths.vector_dir)
+        found = index.search(args.query, args.k, args.mode, {"case_id": args.case, "doc_type": args.doc_type})
+        for n, h in enumerate(found.hits, 1):
+            c = h.chunk
+            print(f"\n[{n}] {c.case_id} {c.doc_type} {c.filename} p{c.page_num} {c.cells or c.bbox}  score={h.score:.4f} "
+                  f"(dense #{h.dense_rank}, bm25 #{h.bm25_rank})")
+            print("    " + c.text[:300].replace("\n", "\n    "))
+        index.close()
+    elif args.action == "eval":
+        from proofcell.eval.retrieval import run_exp2
+
+        r = run_exp2(s, limit=args.limit)
+        _print(r["corpus"]["summary"])
+        print(f"report: {s.paths.reports_dir / 'phase6_retrieval_report.md'}")
+    return 0
+
+
+# ---------------------------------------------------------------------- agents (Phases 7-9)
+def cmd_ask(args) -> int:
+    s = _settings()
+    from proofcell.agents.graph import AuditGraph
+    from proofcell.core.exceptions import ProofCellError
+    from proofcell.rag.retriever import HybridIndex
+
+    try:
+        index = HybridIndex.open(s.paths.vector_dir)
+    except ProofCellError as exc:
+        print(f"note: {exc}. Continuing without retrieval.", file=sys.stderr)
+        index = None
+    r = AuditGraph(index, settings=s).run(args.question, args.case, use_scan=args.scan)
+    if index is not None:
+        index.close()
+    if args.json:
+        _print(r)
+        return 0
+    print(f"{r['status']}  [{r['classification']}]  confidence {r['confidence']:.2f}  replays {r['replay_count']}\n\n{r['answer']}")
+    for m in r["missing"] or []:
+        print(f"  needs: {m}")
+    for c in r["citations"]:
+        print(f"  [{c['ref']}] {c['case_id']} {c['doc_type']} page {c['page']} {c.get('cells') or c.get('bbox')}: "
+              + " ".join(c["text"].split())[:100])
+    print("\npath: " + " -> ".join(t["node"] for t in r["trace"]) + f"\n{r['hitl_status']}")
+    return 0
+
+
+def cmd_replay(args) -> int:
+    s = _settings()
+    from proofcell.eval import replay
+
+    _print(replay.calibrate(s, args.limit) if args.action == "calibrate" else replay.run_exp4(s, args.limit))
+    return 0
+
+
+def cmd_mcp(_args) -> int:
+    from loguru import logger
+
+    from proofcell.agents.mcp_server import create_server
+
+    logger.remove()  # stdout belongs to the protocol and clients often show stderr as errors
+    create_server().run("stdio")
+    return 0
+
+
+# ----------------------------------------------------------------- application (Phases 10-11)
+def cmd_user(args) -> int:
+    import getpass
+    import os
+
+    from sqlalchemy import select
+
+    from proofcell.api.auth import hash_password
+    from proofcell.api.db import User, record_event, session_factory
+
+    s = _settings()
+    with session_factory(s)() as db:
+        if args.action == "list":
+            for u in db.scalars(select(User).order_by(User.email)):
+                print(f"{u.email}  {u.role}")
+            return 0
+        if not args.email:
+            print("usage: proofcell user add EMAIL --role auditor|reviewer|admin", file=sys.stderr)
+            return 2
+        email = args.email.strip().lower()
+        password = os.environ.get("PROOFCELL_NEW_PASSWORD") or getpass.getpass("Password (10+ characters): ")
+        user = db.scalar(select(User).where(User.email == email)) or User(email=email)
+        try:
+            user.password_hash, user.role = hash_password(password), args.role
+        except ValueError as exc:
+            print(exc, file=sys.stderr)
+            return 2
+        db.add(user)
+        db.flush()
+        record_event(db, user.user_id, "USER_SAVED", user.user_id, {"role": user.role})
+        db.commit()
+        print(f"saved {email} as {args.role}")
+    return 0
+
+
+def cmd_serve(args) -> int:
+    import uvicorn
+
+    uvicorn.run("proofcell.api.main:create_app", factory=True, host=args.host, port=args.port, log_level="warning")
+    return 0
+
+
+def cmd_ui(args) -> int:
+    import subprocess
+
+    app = Path(__file__).parent / "ui" / "streamlit_app.py"
+    return subprocess.call([sys.executable, "-m", "streamlit", "run", str(app), "--server.port", str(args.port),
+                            "--server.address", args.host, "--server.headless", "true"], cwd=_settings().root)
+
+
 # ------------------------------------------------------------------------------ reproduce
 def cmd_reproduce(args) -> int:
     steps = [["info"], ["data", "generate"] + (["--overwrite"] if args.overwrite else []),
@@ -298,7 +437,7 @@ def build_parser() -> argparse.ArgumentParser:
     d.set_defaults(fn=cmd_data)
 
     m = sub.add_parser("models", help="model downloads")
-    m.add_argument("action", choices=["download-ocr"])
+    m.add_argument("action", choices=["download-ocr", "download-text"])
     m.set_defaults(fn=cmd_models)
 
     i = sub.add_parser("ingest", help="ingest one document into the canonical schema")
@@ -334,6 +473,42 @@ def build_parser() -> argparse.ArgumentParser:
     n.add_argument("case_id", nargs="?")
     n.add_argument("--rebuild", action="store_true", help="re-ingest all cases before training")
     n.set_defaults(fn=cmd_anomaly)
+
+    g = sub.add_parser("rag", help="Phase 6 hybrid retrieval")
+    g.add_argument("action", choices=["index", "search", "eval"])
+    g.add_argument("query", nargs="?")
+    g.add_argument("--case", help="only this case")
+    g.add_argument("--doc-type", choices=["work_order", "measurement_book", "invoice", "supplement"])
+    g.add_argument("--mode", choices=["dense", "bm25", "rrf", "rerank"], default="rerank")
+    g.add_argument("-k", type=int, default=5)
+    g.add_argument("--limit", type=int, help="eval: only the first N reports (quick check)")
+    g.set_defaults(fn=cmd_rag)
+
+    q = sub.add_parser("ask", help="ask the audit agents a question")
+    q.add_argument("question")
+    q.add_argument("--case")
+    q.add_argument("--scan", action="store_true", help="use the scanned invoice")
+    q.add_argument("--json", action="store_true")
+    q.set_defaults(fn=cmd_ask)
+
+    y = sub.add_parser("replay", help="Phase 9 calibration and EXP-4")
+    y.add_argument("action", choices=["calibrate", "eval"])
+    y.add_argument("--limit", type=int, help="questions per group (quick check)")
+    y.set_defaults(fn=cmd_replay)
+
+    sub.add_parser("mcp", help="read-only MCP server on stdio").set_defaults(fn=cmd_mcp)
+
+    u = sub.add_parser("user", help="accounts for the API")
+    u.add_argument("action", choices=["add", "list"])
+    u.add_argument("email", nargs="?")
+    u.add_argument("--role", choices=["auditor", "reviewer", "admin"], default="auditor")
+    u.set_defaults(fn=cmd_user)
+
+    for name, fn, port in (("serve", cmd_serve, 8000), ("ui", cmd_ui, 8501)):
+        w = sub.add_parser(name, help="REST API" if name == "serve" else "dashboard")
+        w.add_argument("--host", default="127.0.0.1")
+        w.add_argument("--port", type=int, default=port)
+        w.set_defaults(fn=fn)
 
     r = sub.add_parser("reproduce", help="run every Phase 0-5 step in order")
     r.add_argument("--overwrite", action="store_true")
