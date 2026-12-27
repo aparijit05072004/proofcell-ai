@@ -49,7 +49,7 @@ Written on 2026-12-27, while the dev answers were still being collected and befo
 * **Derivations:** draft (greedy), four samples at temperature 0.7, one from whole pages, one by a model of another family (Llama 3.1 8B),
   and the free-text answer of the baseline. A self-check probability is recorded as well.
 * **Data:** reports of the TAT-DQA *train* split, from which no earlier experiment took questions, plus synthetic cases. Dev has 490 questions from
-  112 companies, test is planned with 480 from 60 other companies. The rules on operation wording had been checked on train questions earlier
+  96 companies and 40 synthetic cases (corrected; the first version said 112 companies, which is the pool they were drawn from), test is planned with 480 from 60 other companies. The rules on operation wording had been checked on train questions earlier
   (wording only, no answers), which is the one known contact with this split.
 * **Choice of the method, on dev only:** 9 feature sets, each for the draft and for the majority answer, compared by the grouped cross-validated net
   benefit. Among all candidates within one point per 100 questions of the best, the one with the fewest model calls wins
@@ -63,6 +63,10 @@ Written on 2026-12-27, while the dev answers were still being collected and befo
   usable reply (it repeats one token until the server stops it, or breaks the JSON schema twice). Such a derivation now counts as "no answer", as in the
   audit graph, for every method and for the single LLM alike. Leaving these questions out would favour the models. A crashed machine is still a
   missing answer and is asked again.
+* **Frozen method, before the test collection was started** (`reports/metrics/exp5_dev.json`): the majority answer of all derivations, released if
+  0.7409 x "second model agrees" + 1.2130 x "page draft agrees" + 2.8815 x "share of agreeing samples" + 0.0009 - 2.8869 gives a probability of at
+  least 2/3 and the released draft passes the deterministic checks of figures and citations. Best candidate on dev: net benefit 0.180
+  (cross-validated). Chosen by the rule: 0.171, with one feature group fewer and no self-check call.
 
 ## RQ4: Can learned detectors find anomalies that deterministic rules cannot? (EXP-3, Phase 5)
 

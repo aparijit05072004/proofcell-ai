@@ -1,0 +1,278 @@
+{
+  "questions": 490,
+  "answerable": 320,
+  "companies": 136,
+  "baseline": {
+    "single": {
+      "hallucination_rate": 0.4306122448979592,
+      "wrong_among_answers": 0.6573208722741433,
+      "numerical_exact_match": 0.34375,
+      "abstention_accuracy": 0.8,
+      "abstained_on_answerable": 0.10312500000000002,
+      "supported_claims": 0.16510903426791276,
+      "net_benefit": -0.636734693877551,
+      "median_seconds": 55.3226374405001,
+      "answers": 321
+    },
+    "math": {
+      "hallucination_rate": 0.24489795918367346,
+      "wrong_among_answers": 0.4067796610169492,
+      "numerical_exact_match": 0.546875,
+      "abstention_accuracy": 0.8647058823529412,
+      "abstained_on_answerable": 0.15000000000000002,
+      "supported_claims": null,
+      "net_benefit": -0.1326530612244898,
+      "median_seconds": 66.67,
+      "answers": 295
+    }
+  },
+  "candidates": [
+    {
+      "model": "all votes+self-check",
+      "answer": "majority",
+      "asserted": 398,
+      "auroc": 0.882,
+      "ece": 0.035,
+      "released": 163,
+      "correct": 138,
+      "wrong": 25,
+      "coverage": 0.431,
+      "net_benefit": 0.1796
+    },
+    {
+      "model": "all votes+self-check",
+      "answer": "draft",
+      "asserted": 275,
+      "auroc": 0.837,
+      "ece": 0.037,
+      "released": 143,
+      "correct": 124,
+      "wrong": 19,
+      "coverage": 0.388,
+      "net_benefit": 0.1755
+    },
+    {
+      "model": "everything",
+      "answer": "draft",
+      "asserted": 275,
+      "auroc": 0.848,
+      "ece": 0.025,
+      "released": 149,
+      "correct": 128,
+      "wrong": 21,
+      "coverage": 0.4,
+      "net_benefit": 0.1755
+    },
+    {
+      "model": "all votes",
+      "answer": "majority",
+      "asserted": 398,
+      "auroc": 0.879,
+      "ece": 0.041,
+      "released": 154,
+      "correct": 131,
+      "wrong": 23,
+      "coverage": 0.409,
+      "net_benefit": 0.1735
+    },
+    {
+      "model": "all votes",
+      "answer": "draft",
+      "asserted": 275,
+      "auroc": 0.837,
+      "ece": 0.032,
+      "released": 144,
+      "correct": 124,
+      "wrong": 20,
+      "coverage": 0.388,
+      "net_benefit": 0.1714
+    },
+    {
+      "model": "samples+page+second",
+      "answer": "majority",
+      "asserted": 398,
+      "auroc": 0.852,
+      "ece": 0.035,
+      "released": 156,
+      "correct": 132,
+      "wrong": 24,
+      "coverage": 0.412,
+      "net_benefit": 0.1714
+    },
+    {
+      "model": "samples+page",
+      "answer": "majority",
+      "asserted": 398,
+      "auroc": 0.846,
+      "ece": 0.023,
+      "released": 170,
+      "correct": 141,
+      "wrong": 29,
+      "coverage": 0.441,
+      "net_benefit": 0.1694
+    },
+    {
+      "model": "samples+page+second",
+      "answer": "draft",
+      "asserted": 275,
+      "auroc": 0.816,
+      "ece": 0.034,
+      "released": 156,
+      "correct": 131,
+      "wrong": 25,
+      "coverage": 0.409,
+      "net_benefit": 0.1653
+    },
+    {
+      "model": "samples+page",
+      "answer": "draft",
+      "asserted": 275,
+      "auroc": 0.778,
+      "ece": 0.066,
+      "released": 167,
+      "correct": 138,
+      "wrong": 29,
+      "coverage": 0.431,
+      "net_benefit": 0.1633
+    },
+    {
+      "model": "everything",
+      "answer": "majority",
+      "asserted": 398,
+      "auroc": 0.884,
+      "ece": 0.027,
+      "released": 157,
+      "correct": 131,
+      "wrong": 26,
+      "coverage": 0.409,
+      "net_benefit": 0.1612
+    },
+    {
+      "model": "samples",
+      "answer": "draft",
+      "asserted": 275,
+      "auroc": 0.727,
+      "ece": 0.065,
+      "released": 154,
+      "correct": 125,
+      "wrong": 29,
+      "coverage": 0.391,
+      "net_benefit": 0.1367
+    },
+    {
+      "model": "second",
+      "answer": "draft",
+      "asserted": 275,
+      "auroc": 0.667,
+      "ece": 0.027,
+      "released": 136,
+      "correct": 113,
+      "wrong": 23,
+      "coverage": 0.353,
+      "net_benefit": 0.1367
+    },
+    {
+      "model": "samples",
+      "answer": "majority",
+      "asserted": 398,
+      "auroc": 0.813,
+      "ece": 0.035,
+      "released": 159,
+      "correct": 128,
+      "wrong": 31,
+      "coverage": 0.4,
+      "net_benefit": 0.1347
+    },
+    {
+      "model": "page",
+      "answer": "draft",
+      "asserted": 275,
+      "auroc": 0.659,
+      "ece": 0.049,
+      "released": 188,
+      "correct": 145,
+      "wrong": 43,
+      "coverage": 0.453,
+      "net_benefit": 0.1204
+    },
+    {
+      "model": "exp4",
+      "answer": "majority",
+      "asserted": 398,
+      "auroc": 0.717,
+      "ece": 0.018,
+      "released": 169,
+      "correct": 120,
+      "wrong": 49,
+      "coverage": 0.375,
+      "net_benefit": 0.0449
+    },
+    {
+      "model": "page",
+      "answer": "majority",
+      "asserted": 398,
+      "auroc": 0.695,
+      "ece": 0.067,
+      "released": 229,
+      "correct": 159,
+      "wrong": 70,
+      "coverage": 0.497,
+      "net_benefit": 0.0388
+    },
+    {
+      "model": "exp4",
+      "answer": "draft",
+      "asserted": 275,
+      "auroc": 0.555,
+      "ece": 0.06,
+      "released": 149,
+      "correct": 100,
+      "wrong": 49,
+      "coverage": 0.312,
+      "net_benefit": 0.0041
+    },
+    {
+      "model": "second",
+      "answer": "majority",
+      "asserted": 398,
+      "auroc": 0.501,
+      "ece": 0.055,
+      "released": 0,
+      "correct": 0,
+      "wrong": 0,
+      "coverage": 0.0,
+      "net_benefit": 0.0
+    }
+  ],
+  "chosen": {
+    "model": "samples+page+second",
+    "answer": "majority",
+    "asserted": 398,
+    "auroc": 0.852,
+    "ece": 0.035,
+    "released": 156,
+    "correct": 132,
+    "wrong": 24,
+    "coverage": 0.412,
+    "net_benefit": 0.1714
+  },
+  "method": {
+    "model": "samples+page+second",
+    "answer": "majority",
+    "features": [
+      "samples",
+      "page",
+      "second",
+      "numbers"
+    ],
+    "weights": [
+      2.8815,
+      1.213,
+      0.7409,
+      0.0009
+    ],
+    "bias": -2.8869,
+    "low": 0.6667,
+    "calls": 8
+  }
+}
