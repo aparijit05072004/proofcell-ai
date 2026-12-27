@@ -62,8 +62,12 @@ jobs:
           mkdir -p out
           cp -r earlier/prepared/. out/
           rm -r earlier/prepared
-          mkdir -p "out/$SPLIT/earlier"
-          cp -r earlier/. "out/$SPLIT/earlier/"
+          rm -rf earlier/logs-*
+          mkdir -p "out/$SPLIT/earlier/$EARLIER" # one folder per run: the shard files of all runs have the same names
+          cp -r earlier/. "out/$SPLIT/earlier/$EARLIER/"
+          find "out/$SPLIT/earlier" -name '*.jsonl' | xargs cat | wc -l
+        env:
+          EARLIER: ${{ inputs.resume }}
       - if: inputs.resume
         uses: actions/upload-artifact@v4
         with:
