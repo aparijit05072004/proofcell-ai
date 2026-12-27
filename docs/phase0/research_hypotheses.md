@@ -59,6 +59,10 @@ Written on 2026-12-27, while the dev answers were still being collected and befo
   condition is stricter than in EXP-4, where a positive mean was enough.
 * **One test run.** The test split is collected after the method is frozen in `reports/metrics/exp5_dev.json`. If machines fail, only the
   missing answers are collected; given answers are never replaced, and nothing is graded until every question is answered.
+* **Added later on 2026-12-27, with 471 of 490 dev questions complete and still no candidate compared:** on some questions a model never writes a
+  usable reply (it repeats one token until the server stops it, or breaks the JSON schema twice). Such a derivation now counts as "no answer", as in the
+  audit graph, for every method and for the single LLM alike. Leaving these questions out would favour the models. A crashed machine is still a
+  missing answer and is asked again.
 
 ## RQ4: Can learned detectors find anomalies that deterministic rules cannot? (EXP-3, Phase 5)
 

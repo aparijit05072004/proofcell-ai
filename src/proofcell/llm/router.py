@@ -22,7 +22,7 @@ from pydantic import BaseModel, ValidationError
 
 from proofcell.core.config import Settings, get_settings
 from proofcell.core.logger import get_logger
-from proofcell.llm.clients import GeminiClient, GroqClient, LLMError, OllamaClient, family
+from proofcell.llm.clients import BadReplyError, GeminiClient, GroqClient, LLMError, OllamaClient, family
 from proofcell.security.pii import mask
 
 log = get_logger("llm")
@@ -30,6 +30,10 @@ log = get_logger("llm")
 
 class LLMUnavailableError(LLMError):
     """No configured model could answer. Callers fall back to deterministic behaviour or abstain."""
+
+    def __init__(self, message: str, bad_reply: bool = False):
+        super().__init__(message)
+        self.bad_reply = bad_reply  # every model was reachable and failed at this question, so a retry gives the same
 
 
 @dataclass
@@ -152,6 +156,7 @@ class Router:
             exclude_family: str | None = None, max_tokens: int | None = None, images: list[str] | None = None,
             use_cache: bool = True, temperature: float = 0.0, seed: int = 42) -> Routed:
         attempts: list[str] = []
+        bad = 0
         spec = schema.model_json_schema() if schema else None
         limit = max_tokens or self.cfg.max_output_tokens
         for provider, model in self.candidates(role, exclude_family):
@@ -177,6 +182,12 @@ class Router:
             for repair in (False, True):
                 try:
                     r = client.complete(model, text_system, prompt, spec, limit, images, **({"temperature": temperature, "seed": seed} if temperature else {}))
+                except BadReplyError as exc:
+                    self.store.log(role, provider, model, version, 0, 0, 0.0, False)
+                    attempts.append(str(exc))
+                    bad += 1
+                    prompt = f"{text_user}\n\nYour previous reply was not usable. Reply briefly."
+                    continue
                 except LLMError as exc:
                     self.store.log(role, provider, model, version, 0, 0, 0.0, False)
                     attempts.append(str(exc))
@@ -188,10 +199,12 @@ class Router:
                     parsed = schema.model_validate(extract_json(r.text)) if schema else None
                 except (ValueError, ValidationError) as exc:
                     attempts.append(f"{provider}:{model}: invalid JSON ({type(exc).__name__})")
+                    bad += 1
                     prompt = f"{text_user}\n\nYour previous reply did not follow the JSON schema. Reply with valid JSON only."
                     if repair:
                         log.warning(f"{role}: {provider}:{model} broke the JSON schema twice")
                     continue
                 self.store.put(key, r.text, r.tokens_in, r.tokens_out)
                 return Routed(r.text, f"{provider}:{model}", parsed, False, r.tokens_in, r.tokens_out, r.seconds, attempts, masked)
-        raise LLMUnavailableError(f"No model available for role {role!r}" + (f": {'; '.join(attempts)}" if attempts else ""))
+        raise LLMUnavailableError(f"No model available for role {role!r}" + (f": {'; '.join(attempts)}" if attempts else ""),
+                                  bad_reply=0 < bad == len(attempts))

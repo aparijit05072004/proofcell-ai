@@ -52,7 +52,7 @@ from proofcell.eval.replay import (
 )
 from proofcell.llm.clients import LLMError
 from proofcell.llm.math_sandbox import CalcResult
-from proofcell.llm.router import Router
+from proofcell.llm.router import LLMUnavailableError, Routed, Router
 from proofcell.rag.chunker import Chunk, structure_chunks
 from proofcell.rag.corpus import _ingest_many, load_canonical
 from proofcell.rag.index_audit import document_chunks
@@ -154,6 +154,17 @@ def _attempt(d: Derivation, question: str) -> dict:
             "problems": d.problems, "seconds": round(d.routed.seconds, 2), "model": d.routed.model}
 
 
+def attempt(work: Callable[[], Derivation]) -> Derivation:
+    """A derivation in which the model wrote nothing usable (endless repetition, broken JSON twice) is one without an answer, as
+    in the audit graph. Leaving such questions out would favour the models, since they fail on the hard ones."""
+    try:
+        return work()
+    except LLMUnavailableError as exc:
+        if not exc.bad_reply:
+            raise  # a crash says nothing about the question: it is asked again
+        return Derivation("", [], [], [str(exc)], False, [], Routed("", ""))
+
+
 def stored(work: Path, name: str) -> dict[str, dict]:
     """All collected lines of one kind by question, also those of earlier runs in subfolders."""
     return {r["qid"]: r for p in sorted(work.rglob(f"{name}*.jsonl")) for r in map(json.loads, p.read_text(encoding="utf-8").splitlines())}
@@ -196,7 +207,7 @@ def collect(s: Settings, split: str, shard: str | None = None, limit: int | None
     for q in questions:
         if q["qid"] in seconds.done or q["qid"] in old_seconds:
             continue
-        d = patiently(lambda q=q: derive(graph.router, q["question"], [h.chunk for h in hits[q["qid"]]], role="second"), pause)
+        d = patiently(lambda q=q: attempt(lambda: derive(graph.router, q["question"], [h.chunk for h in hits[q["qid"]]], role="second")), pause)
         if d is not None:
             seconds.add({"qid": q["qid"], "second": _attempt(d, q["question"])})
     index.close()
@@ -209,25 +220,33 @@ def derive_all(graph: AuditGraph, index: HybridIndex, s: Settings, q: dict, hits
     client = router.clients["ollama"]
 
     def probe(d: Derivation, evidence: list[Chunk]) -> float | None:
+        if not d.routed.text:
+            return None
         system, user, _ = grounded_prompt(text, evidence)
         return client.yes_probability(d.routed.model.split(":", 1)[1], [
             {"role": "system", "content": system}, {"role": "user", "content": user},
             {"role": "assistant", "content": d.routed.text}, {"role": "user", "content": PROBE}])
 
-    base = derive(router, text, chunks)
-    drafts = {"base": base} | {f"s{k}": derive(router, text, chunks, temperature=TEMPERATURE, seed=k) for k in range(1, SAMPLES + 1)}
+    base = attempt(lambda: derive(router, text, chunks))
+    drafts = {"base": base} | {f"s{k}": attempt(lambda k=k: derive(router, text, chunks, temperature=TEMPERATURE, seed=k)) for k in range(1, SAMPLES + 1)}
     out, probes = {}, {}
     for name, d in drafts.items():  # one probe per distinct answer; all of them reuse the cached prompt
         out[name] = _attempt(d, text)
         key = json.dumps(out[name]["figures"])
-        if key not in probes:
+        if probes.get(key) is None:
             probes[key] = probe(d, chunks)
         out[name]["p_yes"] = probes[key]
     pages = whole_pages(index, chunks)
-    d = derive(router, text, pages)
+    d = attempt(lambda: derive(router, text, pages))
     out["page"] = _attempt(d, text) | {"p_yes": probe(d, pages)}
+    try:
+        single = answer_single(graph, index, s, q)
+    except LLMUnavailableError as exc:
+        if not exc.bad_reply:
+            raise
+        single = {"answer": "", "released": False, "seconds": None, "supported": None, "llm_calls": 1}
     claims = verify_claims(base.claims, chunks, base.calculations, text)
-    return q | {"attempts": out, "single": answer_single(graph, index, s, q), "claims": [c.to_dict() for c in claims],
+    return q | {"attempts": out, "single": single, "claims": [c.to_dict() for c in claims],
                 "features": graph.replay_engine.features(claims, hits), "trace": trace_features(hits).tolist(),
                 "evidence": [c.index_text for c in chunks], "pages": [c.index_text for c in pages],
                 "seconds": round(time.perf_counter() - start, 1)}

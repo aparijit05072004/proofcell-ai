@@ -23,6 +23,7 @@ from pathlib import Path
 import numpy as np
 from pydantic import BaseModel, Field
 from scipy.optimize import minimize, minimize_scalar
+from scipy.special import expit
 from sklearn.metrics import roc_auc_score
 from sklearn.model_selection import GroupKFold
 
@@ -209,10 +210,11 @@ class Rows:
 def fit_weights(x: np.ndarray, y: np.ndarray, l2: float = 0.05) -> tuple[np.ndarray, float]:
     """Logistic regression with weights >= 0: better evidence must never lower the confidence."""
     def loss(p):
-        z = x @ p[:-1] + p[-1]
-        return float(np.mean(np.logaddexp(0, z) - y * z) + l2 * np.sum(p[:-1] ** 2) / 2)
+        w, z = p[:-1], x @ p[:-1] + p[-1]
+        error = expit(z) - y
+        return float(np.mean(np.logaddexp(0, z) - y * z) + l2 * np.sum(w ** 2) / 2), np.r_[x.T @ error / len(y) + l2 * w, error.mean()]
 
-    r = minimize(loss, np.r_[np.ones(x.shape[1]), -1.0], method="L-BFGS-B", bounds=[(0, None)] * x.shape[1] + [(None, None)])
+    r = minimize(loss, np.r_[np.ones(x.shape[1]), -1.0], jac=True, method="L-BFGS-B", bounds=[(0, None)] * x.shape[1] + [(None, None)])
     return r.x[:-1], float(r.x[-1])
 
 

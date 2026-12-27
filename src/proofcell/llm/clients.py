@@ -18,6 +18,10 @@ class LLMError(ProofCellError):
     """A provider call failed; the router moves on to the next candidate."""
 
 
+class BadReplyError(LLMError):
+    """The provider works, but the model wrote nothing usable. Waiting does not help, asking differently may."""
+
+
 @dataclass
 class Reply:
     text: str
@@ -54,6 +58,8 @@ class _Client:
         except httpx.HTTPError as exc:
             raise LLMError(f"{self.provider}: {type(exc).__name__}") from exc
         if r.status_code != 200:
+            if "token repeat limit" in r.text:  # how Ollama ends a model that writes the same token forever
+                raise BadReplyError(f"{self.provider}: endless repetition")
             raise LLMError(f"{self.provider}: HTTP {r.status_code}")  # body not echoed: it can repeat the prompt
         return r.json(), time.perf_counter() - start
 

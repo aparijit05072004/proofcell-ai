@@ -3,11 +3,21 @@ from types import SimpleNamespace
 
 import pytest
 
+from proofcell.agents.rag_replay import Calibration, ReplayEngine
 from proofcell.core.config import get_settings
 from proofcell.eval import exp5
-from proofcell.eval.exp5 import TEST_COMPANIES, company, figures, split_by_company, whole_pages
+from proofcell.eval.exp5 import (
+    SAMPLE_NAMES,
+    TEST_COMPANIES,
+    candidate_answer,
+    company,
+    figures,
+    split_by_company,
+    votes_of,
+    whole_pages,
+)
 from proofcell.llm.clients import LLMError, Reply
-from proofcell.llm.router import CallStore, Router
+from proofcell.llm.router import CallStore, LLMUnavailableError, Router
 from proofcell.rag.chunker import Chunk
 
 
@@ -46,6 +56,25 @@ def test_samples_are_cached_apart_from_the_greedy_answer():
     router = Router(settings, {"ollama": Client()}, CallStore(":memory:"))
     texts = [router.ask("reason", "s", "u", temperature=t, seed=k).text for t, k in ((0.0, 42), (0.7, 1), (0.7, 2), (0.7, 1), (0.0, 42))]
     assert texts == ["answer 1", "answer 2", "answer 3", "answer 2", "answer 1"] and calls == [(0, 42), (0.7, 1), (0.7, 2)]
+
+
+def test_a_model_without_a_usable_reply_has_no_answer(monkeypatch):
+    """Every derivation fails, the row is still complete, and it counts as a question that nobody answered."""
+    def fails(bad_reply):
+        def call(*a, **k):
+            raise LLMUnavailableError("x", bad_reply)
+        return call
+
+    question = {"qid": "q", "question": "What is the amount?", "answerable": True, "gold": "5"}
+    graph = SimpleNamespace(router=SimpleNamespace(clients={"ollama": None}), replay_engine=ReplayEngine(Calibration()))
+    for name in ("derive", "answer_single"):
+        monkeypatch.setattr(exp5, name, fails(True))
+    row = exp5.derive_all(graph, SimpleNamespace(chunks=[]), None, question, [])
+    row["attempts"]["second"] = exp5._attempt(exp5.attempt(fails(True)), "")
+    assert row["attempts"].keys() == {"base", *SAMPLE_NAMES, "page", "second"} and json.dumps(row)
+    assert all(v.key is None for v in votes_of(row)) and candidate_answer(row, True) is None
+    with pytest.raises(LLMUnavailableError):
+        exp5.attempt(fails(False))
 
 
 @pytest.fixture

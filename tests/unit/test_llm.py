@@ -81,6 +81,29 @@ def test_schema_repair_then_failure():
         bad.ask("x", "s", "u", Out)
 
 
+def test_a_model_that_repeats_itself_is_asked_differently_and_not_paused():
+    def ollama(texts):
+        replies = iter(texts)
+
+        def handler(request):
+            text = next(replies)
+            return httpx.Response(200, json={"message": {"content": text}}) if text else httpx.Response(
+                500, json={"error": "prediction aborted, token repeat limit reached"})
+        return OllamaClient(transport=httpx.MockTransport(handler))
+
+    assert make_router({"x": ["ollama:m"]}, {"ollama": ollama([None, '{"value": 7}'])}).ask("x", "s", "u", Out).parsed.value == 7
+    router = make_router({"x": ["ollama:m"]}, {"ollama": ollama([None, "no json", '{"value": 8}'])})
+    with pytest.raises(LLMUnavailableError) as e:
+        router.ask("x", "s", "u", Out)
+    assert e.value.bad_reply and router.ask("x", "s", "u", Out).parsed.value == 8
+    for replies in ([LLMError("a: HTTP 500")], ["no json", LLMError("a: HTTP 500")]):  # a crash is no statement about the question
+        router = make_router({"x": ["a:m"]}, {"a": FakeClient(replies)})
+        for _ in range(2):  # the second time the model is paused
+            with pytest.raises(LLMUnavailableError) as e:
+                router.ask("x", "s", "u", Out)
+            assert not e.value.bad_reply
+
+
 def test_cache_avoids_a_second_call():
     c = FakeClient(['{"value": 1}'])
     router = make_router({"x": ["a:m"]}, {"a": c})
