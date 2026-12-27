@@ -15,16 +15,26 @@ on:
       second:
         description: Second model, of another family
         default: llama3.1:8b
+      shards:
+        description: Number of parallel jobs (at most 20 run at a time)
+        type: number
+        default: 40
+      resume:
+        description: Run id to continue. Same questions, and only the missing answers are collected
+        default: ""
 
 run-name: exp5 ${{ inputs.split }} ${{ inputs.model }} + ${{ inputs.second }}
 
 permissions:
   contents: read
+  actions: read # artifacts of the run to continue
 
 env:
   SPLIT: ${{ inputs.split }}
   MODEL: ${{ inputs.model }}
   SECOND: ${{ inputs.second }}
+  SHARDS: ${{ inputs.shards }}
+  OLLAMA_MAX_LOADED_MODELS: 1 # on CPU, Ollama would keep both large models in memory
   PROOFCELL_LLM__ROLES__REASON: '["ollama:${{ inputs.model }}"]'
   PROOFCELL_LLM__ROLES__SECOND: '["ollama:${{ inputs.second }}"]'
   PROOFCELL_LLM__OLLAMA_NUM_CTX: 8192
@@ -34,18 +44,50 @@ jobs:
   prepare: # once, so that every shard sees the same questions
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - id: plan
+        run: echo "shards=$(seq -s, "$SHARDS" | sed 's/.*/[&]/')" >> "$GITHUB_OUTPUT"
+      - name: Questions and answers of the earlier run
+        if: inputs.resume
+        uses: actions/download-artifact@v5
+        with:
+          run-id: ${{ inputs.resume }}
+          github-token: ${{ github.token }}
+          path: earlier
+      - if: inputs.resume
+        run: |
+          mkdir -p out
+          cp -r earlier/prepared/. out/
+          rm -r earlier/prepared
+          mkdir -p "out/$SPLIT/earlier"
+          cp -r earlier/. "out/$SPLIT/earlier/"
+      - if: inputs.resume
+        uses: actions/upload-artifact@v4
+        with:
+          name: prepared
+          path: out
+      - if: ${{ !inputs.resume }}
+        uses: actions/checkout@v5
+      - if: ${{ !inputs.resume }}
+        uses: actions/setup-python@v6
         with:
           python-version: "3.15"
-      - uses: astral-sh/setup-uv@v6
-      - run: uv pip install --system -e ".[app]"
-      - run: proofcell models download-text
-      - run: proofcell data download --only tatdqa --tatdqa-train-docs
-      - run: proofcell data generate
-      - run: proofcell exp5 prepare --split "$SPLIT"
-      - uses: actions/upload-artifact@v4
+      - if: ${{ !inputs.resume }}
+        uses: astral-sh/setup-uv@v6
+      - if: ${{ !inputs.resume }}
+        run: uv pip install --system -e ".[app]"
+      - if: ${{ !inputs.resume }}
+        run: proofcell models download-text
+      - if: ${{ !inputs.resume }}
+        run: proofcell data download --only tatdqa --tatdqa-train-docs
+      - if: ${{ !inputs.resume }}
+        run: proofcell data generate
+      - if: ${{ !inputs.resume }}
+        run: proofcell exp5 prepare --split "$SPLIT"
+      - if: ${{ !inputs.resume }}
+        uses: actions/upload-artifact@v4
         with:
           name: prepared
           path: |
@@ -59,7 +101,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+        shard: ${{ fromJSON(needs.prepare.outputs.shards) }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -72,6 +114,11 @@ jobs:
         with:
           name: prepared
           path: data/interim/exp5
+      - name: Swap and memory log
+        run: |
+          { sudo fallocate -l 8G /mnt/more.swap && sudo chmod 600 /mnt/more.swap && sudo mkswap /mnt/more.swap && sudo swapon /mnt/more.swap; } || echo "no extra swap"
+          free -m
+          nohup sh -c 'while sleep 60; do date -u +%T; free -m; ps axo rss,comm --sort=-rss | head -4; done' > /tmp/memory.log 2>&1 &
       - name: Ollama
         run: |
           curl -fsSL --retry 5 https://ollama.com/install.sh | sh
@@ -83,9 +130,16 @@ jobs:
             for _ in 1 2 3; do ollama pull "$m" && break; sleep 10; done
             ollama show "$m"
           done
-      - run: proofcell exp5 collect --split "$SPLIT" --shard "${{ matrix.shard }}/20"
+      - run: proofcell exp5 collect --split "$SPLIT" --shard "${{ matrix.shard }}/$SHARDS"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: rows-${{ matrix.shard }}
           path: data/interim/exp5/*/*.jsonl
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: logs-${{ matrix.shard }}
+          path: |
+            /tmp/ollama.log
+            /tmp/memory.log

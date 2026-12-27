@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 import time
 import zipfile
+from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
 from decimal import Decimal
 from pathlib import Path
@@ -153,36 +154,54 @@ def _attempt(d: Derivation, question: str) -> dict:
             "problems": d.problems, "seconds": round(d.routed.seconds, 2), "model": d.routed.model}
 
 
+def stored(work: Path, name: str) -> dict[str, dict]:
+    """All collected lines of one kind by question, also those of earlier runs in subfolders."""
+    return {r["qid"]: r for p in sorted(work.rglob(f"{name}*.jsonl")) for r in map(json.loads, p.read_text(encoding="utf-8").splitlines())}
+
+
+def patiently[T](work: Callable[[], T], pause: float, tries: int = 4) -> T | None:
+    """A crashed local model comes back after a moment. Without the wait, the router's cooldown fails all later questions at once."""
+    for attempt in range(1, tries + 1):
+        try:
+            return work()
+        except LLMError as exc:
+            log.warning(f"attempt {attempt} of {tries}: {exc}")
+            if attempt < tries:
+                time.sleep(pause)
+    return None
+
+
 def collect(s: Settings, split: str, shard: str | None = None, limit: int | None = None) -> dict:
-    """Two passes, so that only one large model is in memory at a time. Each finished question is saved at once."""
-    work, part = folder(s, split), f"-{shard.split('/')[0]}" if shard else ""
+    """Two passes, so that only one large model is in memory at a time. Each finished question is saved at once.
+    Questions that an earlier run has answered (rows in `earlier/`) are not asked again."""
+    work, part, pause = folder(s, split), f"-{shard.split('/')[0]}" if shard else "", s.llm.cooldown_s + 5
+    old_rows, old_seconds = stored(work / "earlier", "rows"), stored(work / "earlier", "second")
+    questions = [q for q in json.loads((work / "questions.json").read_text(encoding="utf-8"))
+                 if q["qid"] not in old_rows or q["qid"] not in old_seconds]
+    questions = take_shard(questions, shard)[:limit]
     index = HybridIndex.open(work / "index")
-    questions = take_shard(json.loads((work / "questions.json").read_text(encoding="utf-8")), shard)[:limit]
     graph = AuditGraph(index, Router(s), settings=s, replay=ReplayEngine(Calibration()))
     rows, seconds = Rows(work / f"rows{part}.jsonl"), Rows(work / f"second{part}.jsonl")
     hits = {q["qid"]: index.search(q["question"], None, s.rag.mode, q["filters"]).hits for q in questions}
     for n, q in enumerate(questions, 1):
-        if q["qid"] in rows.done:
+        if q["qid"] in rows.done or q["qid"] in old_rows:
             continue
-        try:
-            row = derive_all(graph, index, s, q, hits[q["qid"]])
-        except LLMError as exc:  # a missing question is visible in the counts and can be collected again
-            log.warning(f"{q['qid']}: {exc}")
+        row = patiently(lambda q=q: derive_all(graph, index, s, q, hits[q["qid"]]), pause)
+        if row is None:
             continue
         rows.add(row)
         ok = q["answerable"] and is_correct(row["attempts"]["base"]["answer"], Decimal(q["gold"]), q["question"])
         log.info(f"{split} {n}/{len(questions)} {row['seconds']:.0f}s gold={q['gold']} base_ok={ok} "
                  + " | ".join(f"{k}:{','.join(a['figures'][:2]) or '-'}" for k, a in row["attempts"].items()))
     for q in questions:
-        if q["qid"] in seconds.done:
+        if q["qid"] in seconds.done or q["qid"] in old_seconds:
             continue
-        try:
-            d = derive(graph.router, q["question"], [h.chunk for h in hits[q["qid"]]], role="second")
+        d = patiently(lambda q=q: derive(graph.router, q["question"], [h.chunk for h in hits[q["qid"]]], role="second"), pause)
+        if d is not None:
             seconds.add({"qid": q["qid"], "second": _attempt(d, q["question"])})
-        except LLMError as exc:
-            log.warning(f"{q['qid']}, second model: {exc}")
     index.close()
-    return {"split": split, "shard": shard, "questions": len(questions), "collected": len(rows.done), "second": len(seconds.done)}
+    complete = (rows.done.keys() | old_rows.keys()) & (seconds.done.keys() | old_seconds.keys())
+    return {"split": split, "shard": shard, "questions": len(questions), "missing": sum(q["qid"] not in complete for q in questions)}
 
 
 def derive_all(graph: AuditGraph, index: HybridIndex, s: Settings, q: dict, hits: list[Hit]) -> dict:
@@ -233,10 +252,7 @@ CANDIDATES = {
 
 def load_rows(work: Path) -> list[dict]:
     """Collected shards, joined with the answers of the second model, in the order of questions.json."""
-    def read(pattern: str) -> dict[str, dict]:
-        return {r["qid"]: r for p in sorted(work.glob(pattern)) for r in map(json.loads, p.read_text(encoding="utf-8").splitlines())}
-
-    rows, second = read("rows*.jsonl"), read("second*.jsonl")
+    rows, second = stored(work, "rows"), stored(work, "second")
     order = [q["qid"] for q in json.loads((work / "questions.json").read_text(encoding="utf-8"))]
     return [rows[i] | {"attempts": rows[i]["attempts"] | {"second": second[i]["second"]}} for i in order if i in rows and i in second]
 

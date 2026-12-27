@@ -361,8 +361,9 @@ def cmd_exp5(args) -> int:
     s = _settings()
     from proofcell.eval import exp5
 
-    _print(exp5.prepare(s, args.split) if args.action == "prepare" else exp5.collect(s, args.split, args.shard, args.limit))
-    return 0
+    out = exp5.prepare(s, args.split) if args.action == "prepare" else exp5.collect(s, args.split, args.shard, args.limit)
+    _print(out)
+    return 1 if out.get("missing") else 0  # an incomplete shard must not look finished
 
 
 def cmd_site(args) -> int:
