@@ -24,17 +24,33 @@ from decimal import Decimal
 from pathlib import Path
 
 import numpy as np
+from sklearn.metrics import roc_auc_score
+from sklearn.model_selection import GroupKFold
 
+from proofcell.agents.confirm import Vote, agree, key_figure, winner
 from proofcell.agents.derive import Derivation, derive, grounded_prompt
 from proofcell.agents.graph import AuditGraph
 from proofcell.agents.rag_replay import Calibration, ReplayEngine
 from proofcell.agents.tools import AuditTools
 from proofcell.agents.trace_model import trace_features
-from proofcell.agents.verify import numbers_in, verify_claims
+from proofcell.agents.verify import numbers_in, split_claims, verify_claims
 from proofcell.core.config import Settings
 from proofcell.core.logger import get_logger
-from proofcell.eval.replay import Rows, answer_single, is_correct, pick_synthetic, pick_tatdqa, take_shard
+from proofcell.eval.replay import (
+    REFUSAL,
+    WRONG_ANSWER_COST,
+    Rows,
+    answer_single,
+    ece,
+    fit_weights,
+    is_correct,
+    pick_l2,
+    pick_synthetic,
+    pick_tatdqa,
+    take_shard,
+)
 from proofcell.llm.clients import LLMError
+from proofcell.llm.math_sandbox import CalcResult
 from proofcell.llm.router import Router
 from proofcell.rag.chunker import Chunk, structure_chunks
 from proofcell.rag.corpus import _ingest_many, load_canonical
@@ -196,3 +212,88 @@ def derive_all(graph: AuditGraph, index: HybridIndex, s: Settings, q: dict, hits
                 "features": graph.replay_engine.features(claims, hits), "trace": trace_features(hits).tolist(),
                 "evidence": [c.index_text for c in chunks], "pages": [c.index_text for c in pages],
                 "seconds": round(time.perf_counter() - start, 1)}
+
+
+# ---------------------------------------------------------------------------------------- analysis
+SAMPLE_NAMES = [f"s{k}" for k in range(1, SAMPLES + 1)]
+VOTERS = ["base", "page", *SAMPLE_NAMES, "second", "single"]  # order = preference in a tie
+# Candidate confidence models, listed before any dev answer was seen. Each is tried on the draft and on the majority answer.
+CANDIDATES = {
+    "exp4": ["nli", "numbers", "trace"],
+    "samples": ["samples", "numbers"],
+    "page": ["page", "numbers"],
+    "second": ["second", "numbers"],
+    "samples+page": ["samples", "page", "numbers"],
+    "samples+page+second": ["samples", "page", "second", "numbers"],
+    "all votes": ["samples", "page", "second", "single", "numbers"],
+    "all votes+self-check": ["samples", "page", "second", "single", "p_yes", "numbers"],
+    "everything": ["samples", "page", "second", "single", "p_yes", "numbers", "nli", "trace"],
+}
+
+
+def load_rows(work: Path) -> list[dict]:
+    """Collected shards, joined with the answers of the second model, in the order of questions.json."""
+    def read(pattern: str) -> dict[str, dict]:
+        return {r["qid"]: r for p in sorted(work.glob(pattern)) for r in map(json.loads, p.read_text(encoding="utf-8").splitlines())}
+
+    rows, second = read("rows*.jsonl"), read("second*.jsonl")
+    order = [q["qid"] for q in json.loads((work / "questions.json").read_text(encoding="utf-8"))]
+    return [rows[i] | {"attempts": rows[i]["attempts"] | {"second": second[i]["second"]}} for i in order if i in rows and i in second]
+
+
+def votes_of(row: dict) -> list[Vote]:
+    out = []
+    for name in VOTERS:
+        a = row["single"] if name == "single" else row["attempts"][name]
+        refused = bool(REFUSAL.search(a["answer"])) or not a.get("evidence_found", True)
+        out.append(Vote(name, key_figure(a["answer"], row["question"], not refused, [c["result"] for c in a.get("calculations", [])])))
+    return out
+
+
+def numbers_verified(row: dict, name: str) -> bool:
+    """The deterministic checks of `verify` for one derivation: figures, calculations, operation, citations."""
+    if name == "single":
+        return False  # free text without calculations or reliable citations is never released, it only votes
+    a = row["attempts"][name]
+    texts = row["pages"] if name == "page" else row["evidence"]
+    chunks = [Chunk(chunk_id=str(i), doc_id="d", page_num=1, chunk_type="prose", text=t) for i, t in enumerate(texts)]
+    claims = verify_claims([(c, a["cited"]) for c in split_claims(a["answer"])], chunks, [CalcResult(**c) for c in a["calculations"]],
+                           row["question"], nli=lambda pairs: np.zeros((len(pairs), 2)))
+    return bool(claims) and all(c.numbers_ok and c.citation_ok for c in claims)
+
+
+def candidate_answer(row: dict, majority: bool) -> dict | None:
+    """The answer that would be released, with its features and its grade. None if nothing is asserted."""
+    votes = votes_of(row)
+    pick = winner([v for v in votes if majority or v.name == "base"])
+    if pick is None:
+        return None
+    names = [v.name for v in votes if agree(v.key, pick.key)]
+    name = next((n for n in names if numbers_verified(row, n)), None)
+    text = row["attempts"][name]["answer"] if name else ""
+    others = [n for n in SAMPLE_NAMES if n != name]
+    x = {"samples": sum(n in names for n in others) / len(others), "page": float("page" in names), "second": float("second" in names),
+         "single": float("single" in names), "numbers": float(name is not None), "nli": row["features"][0], "trace": row["features"][2],
+         "p_yes": (row["attempts"][name].get("p_yes") if name else None) or 0.0}
+    ok = bool(name and row["answerable"] and is_correct(text, Decimal(row["gold"]), row["question"]))
+    return {"x": x, "correct": ok, "answer": text, "from": name}
+
+
+def compare(rows: list[dict], folds: int = 10) -> list[dict]:
+    """Grouped (by company) cross-validation of every candidate at the fixed release threshold of 2/3."""
+    low, out = WRONG_ANSWER_COST / (1 + WRONG_ANSWER_COST), []
+    n_yes = sum(r["answerable"] for r in rows)
+    for majority in (False, True):
+        answers = [(r, a) for r in rows if (a := candidate_answer(r, majority)) and a["from"]]
+        y, groups = np.array([float(a["correct"]) for _, a in answers]), [r["group"] for r, _ in answers]
+        for name, cols in CANDIDATES.items():
+            x, p = np.array([[a["x"][c] for c in cols] for _, a in answers]), np.zeros(len(y))
+            for i, j in GroupKFold(folds).split(x, y, groups):
+                w, bias = fit_weights(x[i], y[i], pick_l2(x[i], y[i], [groups[k] for k in i]))
+                p[j] = 1 / (1 + np.exp(-(x[j] @ w + bias)))
+            go = p >= low
+            right, wrong = int((go * y).sum()), int((go * (1 - y)).sum())
+            out.append({"model": name, "answer": "majority" if majority else "draft", "asserted": len(y), "auroc": round(float(roc_auc_score(y, p)), 3),
+                        "ece": round(ece(p, y), 3), "released": right + wrong, "correct": right, "wrong": wrong,
+                        "coverage": round(right / n_yes, 3), "net_benefit": round(float(right - WRONG_ANSWER_COST * wrong) / len(rows), 4)})
+    return sorted(out, key=lambda r: -r["net_benefit"])

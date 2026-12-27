@@ -25,6 +25,7 @@ _NUM = re.compile(r"(?<![\w.,-])[($₹]*-?(?:\d{1,3}(?:,\d{2,3})+|\d+)(?:\.\d+)?
 _ID = re.compile(r"\b[A-Z]{2,4}-\d{2,4}(?:-\d{2,5})?\b")
 _SCALE = {"thousand": Decimal(1000), "million": Decimal(10) ** 6, "billion": Decimal(10) ** 9, "lakh": Decimal(10) ** 5,
           "crore": Decimal(10) ** 7}
+_UNITS = [Decimal(1), Decimal(1000), Decimal(10) ** 6, Decimal(10) ** 9]
 UNRESOLVED = "(calculation failed)"  # stands where the model referred to a result that does not exist
 # Wording that asks for a derived figure. It is present in 99 % of the TAT-DQA train and dev questions whose gold
 # answer is a calculation, so a computed figure given to any other question is nearly always a misreading.
@@ -82,6 +83,20 @@ def _close(a: Decimal, b: Decimal) -> bool:
         return True
     places = max(0, -a.as_tuple().exponent)
     return places <= 6 and b != 0 and abs(a - b) <= Decimal(5) * Decimal(10) ** -(places + 1) and abs(a - b) / abs(b) < Decimal("0.02")
+
+
+def same_figure(value: Decimal, gold: Decimal) -> bool:
+    """Equal at the coarser written precision. Signs are ignored: 'fell by 5.2%' answers a gold of -5.2."""
+    if value == gold:
+        return True
+    places = min(max(0, -value.as_tuple().exponent), max(0, -gold.as_tuple().exponent))
+    unit = Decimal(10) ** -places
+    return value.quantize(unit) == gold.quantize(unit) and abs(value - gold) <= abs(gold) * Decimal("0.01")
+
+
+def same_at_any_scale(a: Decimal, b: Decimal) -> bool:
+    """21,234 (in thousands) and 21.234 (million) are one figure: reports and answers write units differently."""
+    return any(same_figure(a * x, b * y) for x in _UNITS for y in _UNITS if x == 1 or y == 1)
 
 
 def check_numbers(text: str, passages: list[str], calcs: list[CalcResult], question: str = "") -> list[str]:

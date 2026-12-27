@@ -31,7 +31,7 @@ from proofcell.agents.graph import AuditGraph
 from proofcell.agents.rag_replay import Calibration, ReplayEngine, Verdict
 from proofcell.agents.tools import AuditTools
 from proofcell.agents.trace_model import TraceModel, trace_features
-from proofcell.agents.verify import UNRESOLVED, numbers_in, split_claims, verify_claims
+from proofcell.agents.verify import UNRESOLVED, numbers_in, same_at_any_scale, split_claims, verify_claims
 from proofcell.core.config import Settings
 from proofcell.core.logger import get_logger
 from proofcell.core.money import to_decimal
@@ -56,7 +56,6 @@ REFUSAL = re.compile(r"\b(cannot|can't|unable|insufficient|no (information|evide
 STOP = set(re.findall(r"\w+", "what which when where were was the and for from with that this have has had does did how much many between into over than "
            "their there under about each other total amount value year years ended change percentage percent respective respectively "
            "compared company increase decrease average difference ratio"))
-SCALES = [Decimal(1), Decimal(1000), Decimal(10) ** 6, Decimal(10) ** 9]
 
 
 class FreeAnswer(BaseModel):
@@ -89,19 +88,10 @@ def numeric_gold(q: dict) -> Decimal | None:
         return None
 
 
-def same_figure(value: Decimal, gold: Decimal) -> bool:
-    """Equal at the coarser written precision. Signs are ignored: 'fell by 5.2%' answers a gold of -5.2."""
-    if value == gold:
-        return True
-    places = min(max(0, -value.as_tuple().exponent), max(0, -gold.as_tuple().exponent))
-    unit = Decimal(10) ** -places
-    return value.quantize(unit) == gold.quantize(unit) and abs(value - gold) <= abs(gold) * Decimal("0.01")
-
-
 def is_correct(answer: str, gold: Decimal, question: str) -> bool:
     given = {v for _, v in numbers_in(question)}
     found = [v for _, v in numbers_in(answer) if v not in given or v == gold]
-    return any(same_figure(v * a, gold * b) for v in found for a in SCALES for b in SCALES if a == 1 or b == 1)
+    return any(same_at_any_scale(v, gold) for v in found)
 
 
 def content_words(text: str) -> set[str]:
