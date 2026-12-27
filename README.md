@@ -117,7 +117,7 @@ proofcell replay calibrate; proofcell replay eval    # EXP-4, needs Ollama; or r
 | Retrieval | `proofcell rag eval` | [phase 6 report](reports/phase6_retrieval_report.md) | long, mostly the reranker |
 | RAG Replay | `proofcell replay calibrate`, `eval` | [phase 9 report](reports/phase9_rag_replay_report.md) | about 2 h on 16 GitHub runners |
 
-Tests: `pytest tests/unit` (276 tests, 1-3 min) and `pytest -m integration` (needs the generated data and models). CI runs both, a
+Tests: `pytest tests/unit` (280 tests, 1-3 min) and `pytest -m integration` (needs the generated data and models). CI runs both, a
 coverage gate of 80%, a retrieval regression check and a smoke test of the Docker stack.
 
 ## Repository map

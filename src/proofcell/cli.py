@@ -361,7 +361,12 @@ def cmd_exp5(args) -> int:
     s = _settings()
     from proofcell.eval import exp5
 
-    out = exp5.prepare(s, args.split) if args.action == "prepare" else exp5.collect(s, args.split, args.shard, args.limit)
+    if args.action in ("analyse", "evaluate"):
+        from proofcell.eval import exp5_result
+
+        out = getattr(exp5_result, args.action)(s, Path(args.work) if args.work else None)
+    else:
+        out = exp5.prepare(s, args.split) if args.action == "prepare" else exp5.collect(s, args.split, args.shard, args.limit)
     _print(out)
     return 1 if out.get("missing") else 0  # an incomplete shard must not look finished
 
@@ -531,7 +536,9 @@ def build_parser() -> argparse.ArgumentParser:
     w.add_argument("--parity", metavar="FILE", help="only write all 500 cases for site/engine.test.mjs")
     w.set_defaults(fn=cmd_site)
     x = sub.add_parser("exp5", help="EXP-5: RAG Replay with independent derivations")
-    x.add_argument("action", choices=("prepare", "collect"))
+    x.add_argument("action", choices=("prepare", "collect", "analyse", "evaluate"),
+                   help="analyse: choose the method on dev. evaluate: grade the frozen method on test")
+    x.add_argument("--work", metavar="DIR", help="folder with questions.json and the collected rows (analyse, evaluate)")
     x.add_argument("--split", choices=("dev", "test"), default="dev")
     x.add_argument("--shard", help="e.g. 2/16: only every 16th question, starting with the second")
     x.add_argument("--limit", type=int)

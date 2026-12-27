@@ -35,6 +35,31 @@ RQ1-RQ3 carry the blueprint's numbering. RQ4 (EXP-3) and RQ5 are additions of th
 * **Result (2026-12-27):** not supported. Both differences point the right way (hallucination rate -33.3 points [-40.0, -26.2], abstention accuracy +18.7 [+9.3, +28.0]), but the net benefit is negative (-1.9 per 100 questions), because 96 % of the answerable questions were refused. See [experiments.md](../experiments.md#exp-4).
 * **Fixed in advance:** confidence is fitted on dev only. The release threshold follows from a stated cost (a wrong figure costs twice what a correct one earns), not from tuning.
 
+## RQ3b: Do independent derivations make RAG Replay useful? (EXP-5, follow-up of EXP-4)
+
+The work on EXP-4 showed why a single draft cannot be verified by itself: on its dev questions, only 67 of 109 drafts whose figures
+passed every check were correct. The writer mostly takes a real figure from the wrong row, column or year. There are many ways to be wrong and one way to be right, so independent derivations
+should agree on right figures more often than on wrong ones.
+
+**H3b.** Releasing an answer only if independent derivations of the same question confirm its figure lowers the hallucination rate,
+raises abstention accuracy and still answers enough questions to be worth using, compared with the single LLM.
+
+Written on 2026-12-27, while the dev answers were still being collected and before any candidate had been compared:
+
+* **Derivations:** draft (greedy), four samples at temperature 0.7, one from whole pages, one by a model of another family (Llama 3.1 8B),
+  and the free-text answer of the baseline. A self-check probability is recorded as well.
+* **Data:** reports of the TAT-DQA *train* split, from which no earlier experiment took questions, plus synthetic cases. Dev has 490 questions from
+  112 companies, test is planned with 480 from 60 other companies. The rules on operation wording had been checked on train questions earlier
+  (wording only, no answers), which is the one known contact with this split.
+* **Choice of the method, on dev only:** 9 feature sets, each for the draft and for the majority answer, compared by the grouped cross-validated net
+  benefit. Among all candidates within one point per 100 questions of the best, the one with the fewest model calls wins
+  (`src/proofcell/eval/exp5_result.py`). The release threshold stays at 2/3, as in EXP-4.
+* **Acceptance on test:** H3b is accepted only if all three 95 % intervals (bootstrap over companies) are on the right side: the hallucination-rate
+  difference to the single LLM below zero, the abstention-accuracy difference above zero, **and the net benefit itself above zero**. The last
+  condition is stricter than in EXP-4, where a positive mean was enough.
+* **One test run.** The test split is collected after the method is frozen in `reports/metrics/exp5_dev.json`. If machines fail, only the
+  missing answers are collected; given answers are never replaced, and nothing is graded until every question is answered.
+
 ## RQ4: Can learned detectors find anomalies that deterministic rules cannot? (EXP-3, Phase 5)
 
 **H4.** A hybrid detector (rules OR XGBoost) achieves a higher test F1 and PR-AUC than rules alone, without losing the rules' recall on calculation discrepancies.
