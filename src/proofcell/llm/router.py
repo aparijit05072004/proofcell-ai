@@ -150,7 +150,7 @@ class Router:
 
     def ask(self, role: str, system: str, user: str, schema: type[BaseModel] | None = None, version: str = "",
             exclude_family: str | None = None, max_tokens: int | None = None, images: list[str] | None = None,
-            use_cache: bool = True) -> Routed:
+            use_cache: bool = True, temperature: float = 0.0, seed: int = 42) -> Routed:
         attempts: list[str] = []
         spec = schema.model_json_schema() if schema else None
         limit = max_tokens or self.cfg.max_output_tokens
@@ -163,7 +163,8 @@ class Router:
                 text_system, _ = mask(system)
             if spec and provider == "groq":
                 text_system += "\nReply with one JSON object that follows this JSON schema:\n" + json.dumps(spec)
-            key = hashlib.sha256(json.dumps([provider, model, version, text_system, text_user, spec, limit, images or []],
+            sampling = [temperature, seed] if temperature else []  # greedy calls keep their earlier cache keys
+            key = hashlib.sha256(json.dumps([provider, model, version, text_system, text_user, spec, limit, images or [], *sampling],
                                             sort_keys=True).encode()).hexdigest()
             hit = self.store.get(key) if use_cache else None
             if hit:
@@ -175,7 +176,7 @@ class Router:
             prompt = text_user
             for repair in (False, True):
                 try:
-                    r = client.complete(model, text_system, prompt, spec, limit, images)
+                    r = client.complete(model, text_system, prompt, spec, limit, images, **({"temperature": temperature, "seed": seed} if temperature else {}))
                 except LLMError as exc:
                     self.store.log(role, provider, model, version, 0, 0, 0.0, False)
                     attempts.append(str(exc))

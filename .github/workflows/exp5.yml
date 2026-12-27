@@ -1,0 +1,91 @@
+# EXP-5: independent derivations for every question (see src/proofcell/eval/exp5.py), on GitHub's CPU runners.
+# On demand only. The test split is collected once, after the method and its acceptance rule are committed.
+name: exp5
+
+on:
+  workflow_dispatch:
+    inputs:
+      split:
+        type: choice
+        options: [dev, test]
+        default: dev
+      model:
+        description: Local writer (Ollama name)
+        default: qwen2.5:7b
+      second:
+        description: Second model, of another family
+        default: llama3.1:8b
+
+run-name: exp5 ${{ inputs.split }} ${{ inputs.model }} + ${{ inputs.second }}
+
+permissions:
+  contents: read
+
+env:
+  SPLIT: ${{ inputs.split }}
+  MODEL: ${{ inputs.model }}
+  SECOND: ${{ inputs.second }}
+  PROOFCELL_LLM__ROLES__REASON: '["ollama:${{ inputs.model }}"]'
+  PROOFCELL_LLM__ROLES__SECOND: '["ollama:${{ inputs.second }}"]'
+  PROOFCELL_LLM__OLLAMA_NUM_CTX: 8192
+  PROOFCELL_LLM__LOCAL_TIMEOUT_S: 900
+
+jobs:
+  prepare: # once, so that every shard sees the same questions
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.15"
+      - uses: astral-sh/setup-uv@v6
+      - run: uv pip install --system -e ".[app]"
+      - run: proofcell models download-text
+      - run: proofcell data download --only tatdqa --tatdqa-train-docs
+      - run: proofcell data generate
+      - run: proofcell exp5 prepare --split "$SPLIT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prepared
+          path: |
+            data/interim/exp5/*/index
+            data/interim/exp5/*/questions.json
+
+  collect:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.15"
+      - uses: astral-sh/setup-uv@v6
+      - run: uv pip install --system -e ".[app]"
+      - run: proofcell models download-text
+      - uses: actions/download-artifact@v5
+        with:
+          name: prepared
+          path: data/interim/exp5
+      - name: Ollama
+        run: |
+          curl -fsSL --retry 5 https://ollama.com/install.sh | sh
+          up() { curl -fs http://localhost:11434/api/version; }
+          for _ in $(seq 15); do up && break; sleep 2; done
+          up || { nohup ollama serve > /tmp/ollama.log 2>&1 & }
+          for _ in $(seq 30); do up && break; sleep 2; done
+          for m in "$MODEL" "$SECOND"; do
+            for _ in 1 2 3; do ollama pull "$m" && break; sleep 10; done
+            ollama show "$m"
+          done
+      - run: proofcell exp5 collect --split "$SPLIT" --shard "${{ matrix.shard }}/20"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rows-${{ matrix.shard }}
+          path: data/interim/exp5/*/*.jsonl

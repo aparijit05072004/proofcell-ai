@@ -357,6 +357,14 @@ def cmd_replay(args) -> int:
     return 0
 
 
+def cmd_exp5(args) -> int:
+    s = _settings()
+    from proofcell.eval import exp5
+
+    _print(exp5.prepare(s, args.split) if args.action == "prepare" else exp5.collect(s, args.split, args.shard, args.limit))
+    return 0
+
+
 def cmd_mcp(_args) -> int:
     from loguru import logger
 
@@ -507,6 +515,12 @@ def build_parser() -> argparse.ArgumentParser:
     y.add_argument("--limit", type=int, help="only the first N questions (quick check, no report)")
     y.add_argument("--shard", help="answer only part i of n, e.g. 2/4 (no fit, no report)")
     y.set_defaults(fn=cmd_replay)
+    x = sub.add_parser("exp5", help="EXP-5: RAG Replay with independent derivations")
+    x.add_argument("action", choices=("prepare", "collect"))
+    x.add_argument("--split", choices=("dev", "test"), default="dev")
+    x.add_argument("--shard", help="e.g. 2/16: only every 16th question, starting with the second")
+    x.add_argument("--limit", type=int)
+    x.set_defaults(fn=cmd_exp5)
 
     sub.add_parser("mcp", help="read-only MCP server on stdio").set_defaults(fn=cmd_mcp)
 

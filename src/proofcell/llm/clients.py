@@ -5,6 +5,7 @@ API keys travel in headers only (never in a URL, where proxies and logs would ke
 
 from __future__ import annotations
 
+import math
 import time
 from dataclasses import dataclass
 
@@ -65,10 +66,10 @@ class GeminiClient(_Client):
         self._key = api_key
 
     def complete(self, model: str, system: str, user: str, schema: dict | None = None, max_tokens: int = 1024,
-                 images: list[str] | None = None) -> Reply:
+                 images: list[str] | None = None, temperature: float = 0, seed: int = 42) -> Reply:
         """`images` are base64 PNG crops (visual verification)."""
         parts = [{"text": user}] + [{"inline_data": {"mime_type": "image/png", "data": i}} for i in images or []]
-        config: dict = {"temperature": 0, "maxOutputTokens": max_tokens}
+        config: dict = {"temperature": temperature, "maxOutputTokens": max_tokens} | ({"seed": seed} if temperature else {})
         if schema:
             config |= {"responseMimeType": "application/json", "responseJsonSchema": schema}
         data, sec = self._post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
@@ -90,10 +91,10 @@ class GroqClient(_Client):
         self._key, self.base_url = api_key, base_url
 
     def complete(self, model: str, system: str, user: str, schema: dict | None = None, max_tokens: int = 1024,
-                 images: list[str] | None = None) -> Reply:
+                 images: list[str] | None = None, temperature: float = 0, seed: int = 42) -> Reply:
         if images:
             raise LLMError("groq: images are not routed here")
-        body: dict = {"model": model, "temperature": 0, "max_tokens": max_tokens,
+        body: dict = {"model": model, "temperature": temperature, "max_tokens": max_tokens, **({"seed": seed} if temperature else {}),
                       "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
         if "gpt-oss" in model:  # a reasoning model: its hidden reasoning is paid from the same output limit
             body |= {"reasoning_effort": "low", "max_tokens": max_tokens + 1000}
@@ -122,12 +123,21 @@ class OllamaClient(_Client):
         except (httpx.HTTPError, ValueError):
             return []
 
+    def yes_probability(self, model: str, messages: list[dict]) -> float | None:
+        """P(yes) against P(no) as the next word of a chat. None if the server returns no log probabilities."""
+        data, _ = self._post(f"{self.base_url}/api/chat", {
+            "model": model, "stream": False, "keep_alive": self.keep_alive, "logprobs": True, "top_logprobs": 20, "messages": messages,
+            "options": {"temperature": 0, "seed": 42, "num_ctx": self.num_ctx, "num_predict": 1}})
+        first = (data.get("logprobs") or [{}])[0].get("top_logprobs") or []
+        p = {w: sum(math.exp(t["logprob"]) for t in first if t["token"].strip().lower() == w) for w in ("yes", "no")}
+        return p["yes"] / (p["yes"] + p["no"]) if p["yes"] + p["no"] > 0 else None
+
     def complete(self, model: str, system: str, user: str, schema: dict | None = None, max_tokens: int = 1024,
-                 images: list[str] | None = None) -> Reply:
+                 images: list[str] | None = None, temperature: float = 0, seed: int = 42) -> Reply:
         if images:
             raise LLMError("ollama: no vision model is configured")
         body: dict = {"model": model, "stream": False, "keep_alive": self.keep_alive,
-                      "options": {"temperature": 0, "seed": 42, "num_ctx": self.num_ctx, "num_predict": max_tokens},
+                      "options": {"temperature": temperature, "seed": seed, "num_ctx": self.num_ctx, "num_predict": max_tokens},
                       "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
         if schema:
             body["format"] = schema  # grammar-constrained decoding

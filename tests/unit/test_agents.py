@@ -3,7 +3,8 @@ import json
 import numpy as np
 import pytest
 
-from proofcell.agents.graph import AuditGraph, run_calculations, substitute, wants_audit
+from proofcell.agents.derive import run_calculations, substitute
+from proofcell.agents.graph import AuditGraph, wants_audit
 from proofcell.agents.rag_replay import Calibration, ReplayEngine, diagnose, replay_plan
 from proofcell.agents.trace_model import TraceModel, trace_features
 from proofcell.agents.verify import Claim, check_numbers, numbers_in, split_claims, verify_claims

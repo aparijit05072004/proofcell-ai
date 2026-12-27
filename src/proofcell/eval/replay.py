@@ -26,7 +26,8 @@ from scipy.optimize import minimize, minimize_scalar
 from sklearn.metrics import roc_auc_score
 from sklearn.model_selection import GroupKFold
 
-from proofcell.agents.graph import AuditGraph, evidence_block, parse_refs
+from proofcell.agents.derive import evidence_block, parse_refs
+from proofcell.agents.graph import AuditGraph
 from proofcell.agents.rag_replay import Calibration, ReplayEngine, Verdict
 from proofcell.agents.tools import AuditTools
 from proofcell.agents.trace_model import TraceModel, trace_features
@@ -107,11 +108,11 @@ def content_words(text: str) -> set[str]:
     return {w for w in re.findall(r"[a-z]{4,}", text.lower())} - STOP
 
 
-def pick_tatdqa(split: str, index: HybridIndex, docs: dict, n_yes: int, n_no: int, seed: int) -> list[dict]:
+def pick_tatdqa(questions: list[dict], index: HybridIndex, docs: dict, n_yes: int, n_no: int, seed: int) -> list[dict]:
     """One question per report. An unanswerable item asks a question of a similar report of another company in which
     the question's two rarest content words and the gold figure do not occur."""
     rng = np.random.default_rng(seed)
-    usable = [q | {"gold_value": numeric_gold(q)} for q in tatdqa_questions(split) if q["gold"] and q["doc"] in docs]
+    usable = [q | {"gold_value": numeric_gold(q)} for q in questions if q["gold"] and q["doc"] in docs]
     by_doc: dict[str, list[dict]] = {}
     for q in usable:
         if q["gold_value"] is not None:
@@ -194,7 +195,7 @@ def prepare(s: Settings, split: str) -> tuple[HybridIndex, dict, list[dict]]:
                 chunks += document_chunks(path, ing, s, cid)
         index = HybridIndex.build(chunks, folder)
         stamp.write_text(json.dumps(cases), encoding="utf-8")
-    questions = pick_tatdqa(split, index, docs, n_yes, n_no, s.seed) + synthetic
+    questions = pick_tatdqa(tatdqa_questions(split), index, docs, n_yes, n_no, s.seed) + synthetic
     order = np.random.default_rng(s.seed).permutation(len(questions))  # a partial run is a random sample of all groups
     return index, docs, [questions[i] for i in order]
 

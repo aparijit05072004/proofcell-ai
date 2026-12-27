@@ -20,10 +20,11 @@ from typing import Any
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
+from proofcell.agents.derive import derive, evidence_block
 from proofcell.agents.rag_replay import CAUSES, ReplayEngine, replay_plan
 from proofcell.agents.state import AuditState
 from proofcell.agents.tools import CASE_ID, AuditTools, CaseAudit, crop_png
-from proofcell.agents.verify import UNRESOLVED, split_claims, verify_claims
+from proofcell.agents.verify import verify_claims
 from proofcell.core.config import Settings, get_settings
 from proofcell.core.exceptions import EvidenceError
 from proofcell.core.logger import get_logger
@@ -32,7 +33,7 @@ from proofcell.llm.math_sandbox import CalcCall, CalcResult, execute
 from proofcell.llm.router import LLMUnavailableError, Router, render
 from proofcell.rag.chunker import Chunk
 from proofcell.rag.retriever import Hit, HybridIndex
-from proofcell.security.untrusted import injection_hits, wrap
+from proofcell.security.untrusted import injection_hits
 
 log = get_logger("agents")
 ABSTAIN_TEXT = "Insufficient verified evidence to confirm this claim."
@@ -56,16 +57,6 @@ class Decomposition(BaseModel):
     queries: list[str] = Field(min_length=1, max_length=3)
 
 
-class GroundedAnswer(BaseModel):
-    """Field order is generation order under a JSON grammar: look first, judge last."""
-
-    quotes: list[str] = Field(max_length=6)
-    calculations: list[CalcCall] = Field(max_length=6)
-    answer: str
-    citations: list[str] = Field(max_length=6)
-    evidence_found: bool
-
-
 class CriticVerdict(BaseModel):
     verdict: str
     reason: str = ""
@@ -74,10 +65,6 @@ class CriticVerdict(BaseModel):
 class VisualReading(BaseModel):
     reading: str = ""
     legible: bool = False
-
-
-def evidence_block(chunks: list[Chunk]) -> str:
-    return "\n".join(wrap(c.index_text, f"E{i}", c.page_num, c.doc_type) for i, c in enumerate(chunks, 1))
 
 
 def citation(i: int, c: Chunk) -> dict:
@@ -228,23 +215,16 @@ class AuditGraph:
         if not hits:
             return {"claims": [], "evidence_found": False, "draft": "", "calculations": [], "_detail": {"writer": "none"}}
         chunks = self._context(st)
-        user, version = render("grounded_answer", evidence=evidence_block(chunks), question=st["query"],
-                               feedback=st["search"]["feedback"])
-        system, _ = render("financial_auditor_system")
         try:
-            r = self.router.ask("reason", system, user, GroundedAnswer, version)
+            d = derive(self.router, st["query"], chunks, st["search"]["feedback"])
         except LLMUnavailableError as exc:
             log.warning(f"no reasoning model: {exc}")
             return {"claims": [], "evidence_found": False, "draft": "", "calculations": [],
                     "missing": ["a language model (set an API key in .env or start Ollama)"], "_detail": {"writer": "unavailable"}}
-        g: GroundedAnswer = r.parsed
-        calcs, problems = run_calculations(g.calculations)
-        answer = substitute(g.answer, calcs)
-        cited = parse_refs(g.citations, len(chunks)) or locate_quotes(g.quotes, chunks)
-        return {"claims": [(c, cited) for c in split_claims(answer)], "evidence_found": g.evidence_found and bool(answer.strip()),
-                "draft": answer, "calculations": calcs, "llm": [*st.get("llm", []), {"role": "reason", **r.meta()}],
-                "_detail": {"writer": r.model, "cached": r.cached, "calculations": [c.model_dump() for c in calcs],
-                            "calculation_errors": problems, "evidence_found": g.evidence_found}}
+        return {"claims": d.claims, "evidence_found": d.evidence_found, "draft": d.answer, "calculations": d.calculations,
+                "llm": [*st.get("llm", []), {"role": "reason", **d.routed.meta()}],
+                "_detail": {"writer": d.routed.model, "cached": d.routed.cached, "calculations": [c.model_dump() for c in d.calculations],
+                            "calculation_errors": d.problems, "evidence_found": d.evidence_found}}
 
     def _context(self, st: AuditState) -> list[Chunk]:
         """Child passages, or their whole parent page when the diagnosis said the passage was too narrow."""
@@ -384,42 +364,6 @@ def _claim(d: dict):
     from proofcell.agents.verify import Claim
 
     return Claim(**d)
-
-
-def run_calculations(calls: list[CalcCall]) -> tuple[list[CalcResult], list[str]]:
-    results: list[CalcResult] = []
-    problems = []
-    for c in calls:
-        try:
-            results.append(execute(c, results))
-        except (ValueError, ArithmeticError) as exc:
-            problems.append(f"{c.operation}: {exc}")
-            break  # later steps may refer to this one
-    return results, problems
-
-
-def substitute(answer: str, calcs: list[CalcResult]) -> str:
-    """Put exact results where the model wrote #0, #1, ... An unresolved reference stays visible and fails verification."""
-    def repl(m: re.Match) -> str:
-        i = int(m.group(1))
-        return calcs[i].display if i < len(calcs) else UNRESOLVED
-
-    answer = re.sub(r"#(?=\d[\d,]*[.,]\d)", "", answer)  # "#2.1" is the figure 2.1, not result 2; it is checked like any other
-    return re.sub(r"#(\d+)", repl, answer)
-
-
-def parse_refs(refs: list[str], n: int) -> list[int]:
-    import re
-
-    found = [int(m.group(1)) - 1 for r in refs for m in [re.search(r"E?(\d+)", str(r))] if m]
-    return [i for i in dict.fromkeys(found) if 0 <= i < n]
-
-
-def locate_quotes(quotes: list[str], chunks: list[Chunk]) -> list[int]:
-    def squash(t: str) -> str:
-        return "".join(t.split()).lower()
-
-    return [i for i, c in enumerate(chunks) if any(q.strip() and squash(q) in squash(c.text) for q in quotes)]
 
 
 def case_narrative(audit: CaseAudit, supplement: dict | None = None) -> str:
