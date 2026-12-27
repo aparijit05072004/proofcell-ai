@@ -3,6 +3,10 @@
 [![ci](https://github.com/aparijit05072004/proofcell-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/aparijit05072004/proofcell-ai/actions/workflows/ci.yml)
 ![Python 3.15](https://img.shields.io/badge/python-3.15-blue)
 
+### [Explore the project in your browser](https://aparijit05072004.github.io/proofcell-ai/)
+
+[![Project site: open audit cases, try to cheat the auditor, search the documents, see every experiment](docs/images/site.png)](https://aparijit05072004.github.io/proofcell-ai/)
+
 **Evidence-first auditing of construction invoices.** ProofCell compares a work order (PDF), a measurement book (XLSX) and an
 invoice (PDF or scan). Every figure it reports can be traced to a page region or a spreadsheet cell. If the evidence is not
 good enough, it abstains and says what is missing.
@@ -113,7 +117,7 @@ proofcell replay calibrate; proofcell replay eval    # EXP-4, needs Ollama; or r
 | Retrieval | `proofcell rag eval` | [phase 6 report](reports/phase6_retrieval_report.md) | long, mostly the reranker |
 | RAG Replay | `proofcell replay calibrate`, `eval` | [phase 9 report](reports/phase9_rag_replay_report.md) | about 2 h on 16 GitHub runners |
 
-Tests: `pytest tests/unit` (259 tests, 1-3 min) and `pytest -m integration` (needs the generated data and models). CI runs both, a
+Tests: `pytest tests/unit` (273 tests, 1-3 min) and `pytest -m integration` (needs the generated data and models). CI runs both, a
 coverage gate of 80%, a retrieval regression check and a smoke test of the Docker stack.
 
 ## Repository map

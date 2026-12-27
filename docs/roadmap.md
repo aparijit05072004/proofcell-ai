@@ -19,7 +19,7 @@ All 16 phases of the blueprint are built. This page says where each deliverable 
 | 12 Evaluation | Four experiments with significance tests | [experiments.md](experiments.md) |
 | 13 Security | Adversarial suite, PII masking, coverage gate | [security.md](security.md) |
 | 14 MLOps | CI with retrieval regression, DVC, MLflow, Docker, drift alert, dependency scan | `.github/workflows`, `dvc.yaml`, `docker/` |
-| 15 Deployment | Self-contained demo image, tested in CI. **Publishing it needs the owner's Hugging Face account** | [deployment.md](deployment.md) |
+| 15 Deployment | [Project site](https://aparijit05072004.github.io/proofcell-ai/) on GitHub Pages; self-contained image of the full application, tested in CI | `site/`, [deployment.md](deployment.md) |
 | 16 Paper and portfolio | IEEE paper with generated numbers, README, design notes | [paper](paper), [portfolio.md](portfolio.md) |
 
 ## Where the build differs from the blueprint
@@ -37,7 +37,8 @@ All 16 phases of the blueprint are built. This page says where each deliverable 
 
 ## Open
 
-- Publish the demo and put its URL into the README (needs an account, see [deployment.md](deployment.md)).
+- Host the full application with sign-in and uploads (needs a Hugging Face account, see [deployment.md](deployment.md)). The project site covers
+  everything that works without a server.
 - Make RAG Replay answer more often without answering wrongly: calibrate on construction questions, and check that a cited figure comes
   from the row and year that the question names. Both need a fresh test set, because EXP-4 has now been used.
 - Evaluate a hosted model in EXP-4. The code path exists, only a key is missing.

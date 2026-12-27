@@ -365,6 +365,17 @@ def cmd_exp5(args) -> int:
     return 0
 
 
+def cmd_site(args) -> int:
+    s = _settings()
+    from proofcell.reporting import site
+
+    if args.parity:
+        _print({"cases": site.parity(s, Path(args.parity))})
+    else:
+        _print(site.build(s, s.root / "site"))
+    return 0
+
+
 def cmd_mcp(_args) -> int:
     from loguru import logger
 
@@ -515,6 +526,9 @@ def build_parser() -> argparse.ArgumentParser:
     y.add_argument("--limit", type=int, help="only the first N questions (quick check, no report)")
     y.add_argument("--shard", help="answer only part i of n, e.g. 2/4 (no fit, no report)")
     y.set_defaults(fn=cmd_replay)
+    w = sub.add_parser("site", help="data and images of the public project site (site/)")
+    w.add_argument("--parity", metavar="FILE", help="only write all 500 cases for site/engine.test.mjs")
+    w.set_defaults(fn=cmd_site)
     x = sub.add_parser("exp5", help="EXP-5: RAG Replay with independent derivations")
     x.add_argument("action", choices=("prepare", "collect"))
     x.add_argument("--split", choices=("dev", "test"), default="dev")

@@ -2,12 +2,24 @@
 
 | Option | Use it for | What runs |
 |---|---|---|
+| GitHub Pages | [public project site](https://aparijit05072004.github.io/proofcell-ai/), no server | static files from `site/` |
 | Local | development | `proofcell serve` and `proofcell ui` |
 | Docker Compose | one machine, real data | API and dashboard containers, optional Ollama |
 | Hugging Face Spaces | public portfolio demo (free CPU tier) | one self-contained container with generated data |
 
 CI builds the application image on every push and smoke-tests the Compose stack: health, sign-in, a protected route with
 and without a token, and the dashboard.
+
+## Project site
+
+`site/` is plain HTML, CSS and JavaScript without a build step. The rules, the trained model, its explanations and keyword search run
+in the visitor's browser. Scans and written answers are recorded results.
+
+- A push that changes `site/` publishes it (workflow **pages**), after `node site/engine.test.mjs` has passed.
+- After a change to the rules, the model or a report, run `proofcell site` (about 3 minutes) and commit the new files.
+- `proofcell site --parity data/interim/site_parity.json` followed by `node site/engine.test.mjs data/interim/site_parity.json`
+  compares the browser engine with Python on all 500 cases.
+- `tests/unit/test_site.py` fails if a number on the site differs from the committed reports.
 
 ## Docker Compose
 
